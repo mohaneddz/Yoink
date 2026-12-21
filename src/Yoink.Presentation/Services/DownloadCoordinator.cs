@@ -73,6 +73,8 @@ public sealed class DownloadCoordinator
     /// </summary>
     public async Task RestoreAsync(bool resumeInterrupted = false)
     {
+        await PurgePrivateRecordsAsync().ConfigureAwait(false);
+
         IReadOnlyList<QueueJobEntity> saved;
         try
         {
@@ -144,6 +146,29 @@ public sealed class DownloadCoordinator
 
     /// <summary>Combined download speed of all currently-active jobs, in bytes/second.</summary>
     public double AggregateBytesPerSecond => _speeds.Sum(kv => kv.Value);
+
+    private static bool IsPrivate(QueueJob job) => Yoink.Domain.Media.SourcePrivacy.IsPrivateSource(job.SourceUrl);
+
+    /// <summary>Removes any history, library or queue rows left over from explicit sources.</summary>
+    private async Task PurgePrivateRecordsAsync()
+    {
+        try
+        {
+            foreach (var h in await _history.GetAllAsync().ConfigureAwait(false))
+                if (Yoink.Domain.Media.SourcePrivacy.IsPrivateSource(h.SourceUrl))
+                    await _history.DeleteAsync(h.Id).ConfigureAwait(false);
+            foreach (var l in await _library.GetAllAsync().ConfigureAwait(false))
+                if (Yoink.Domain.Media.SourcePrivacy.IsPrivateSource(l.SourceUrl))
+                    await _library.DeleteAsync(l.Id).ConfigureAwait(false);
+            foreach (var q in await _queue.GetAllAsync().ConfigureAwait(false))
+                if (Yoink.Domain.Media.SourcePrivacy.IsPrivateSource(q.SourceUrl))
+                    await _queue.DeleteAsync(q.Id).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Failed to purge private records.", ex);
+        }
+    }
 
     public bool IsVisible(QueueJob job) => !_settings.Current.HidePrivateVideos
         || !Yoink.Domain.Media.SourcePrivacy.IsPrivateSource(job.SourceUrl);
@@ -592,12 +617,19 @@ public sealed class DownloadCoordinator
         }
 
         PersistExisting(job);
+        if (IsPrivate(job) && job.Status is QueueJobStatus.Completed or QueueJobStatus.Cancelled)
+        {
+            _runtimes.TryRemove(job, out _);
+            Jobs.Remove(job);
+        }
+
         JobsChanged?.Invoke(this, EventArgs.Empty);
         Pump();
     }
 
     private async Task RecordSuccessAsync(QueueJob job, JobRuntime rt, DownloadResult result)
     {
+        if (IsPrivate(job)) return;
         try
         {
             var probe = result.OutputPath is not null ? await _ffmpeg.ProbeAsync(result.OutputPath) : null;
@@ -662,6 +694,7 @@ public sealed class DownloadCoordinator
 
     private async Task RecordFailureAsync(QueueJob job, JobRuntime rt, DownloadResult result)
     {
+        if (IsPrivate(job)) return;
         try
         {
             await _history.AddAsync(new DownloadHistoryEntry
@@ -701,6 +734,7 @@ public sealed class DownloadCoordinator
     /// <summary>Fire-and-forget insert for a freshly-enqueued job (we already have its request/kind to hand).</summary>
     private void Persist(QueueJob job, DownloadRequest request, DownloadKind kind)
     {
+        if (IsPrivate(job)) return;
         var entity = BuildEntity(job, request, kind);
         _ = PersistAsync(job, entity);
     }
@@ -708,6 +742,7 @@ public sealed class DownloadCoordinator
     /// <summary>Fire-and-forget update for a job already tracked in <see cref="_runtimes"/>.</summary>
     private void PersistExisting(QueueJob job)
     {
+        if (IsPrivate(job)) return;
         if (!_runtimes.TryGetValue(job, out var rt))
         {
             return;
