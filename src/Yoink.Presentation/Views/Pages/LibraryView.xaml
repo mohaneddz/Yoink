@@ -37,6 +37,20 @@
             <MenuItem Header="Remove checked records" Command="{Binding PlacementTarget.DataContext.RemoveSelectedRecordsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
         </ContextMenu>
 
+        <ContextMenu x:Key="LibraryItemMenu">
+            <MenuItem Header="Play" Command="{Binding PlacementTarget.Tag.PlayCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="Show in folder" Command="{Binding PlacementTarget.Tag.RevealInFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="Copy source URL" Command="{Binding PlacementTarget.Tag.CopySourceUrlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <MenuItem Header="Locate missing file" Command="{Binding PlacementTarget.Tag.LocateFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+            <Separator/>
+            <MenuItem Header="Remove from library" Style="{StaticResource DestructiveMenuItem}" Command="{Binding PlacementTarget.Tag.RemoveFromLibraryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+        </ContextMenu>
+
+        <Style x:Key="LibraryRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource SelectableRowStyle}">
+            <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
+            <Setter Property="ContextMenu" Value="{StaticResource LibraryItemMenu}"/>
+        </Style>
+
         <Style x:Key="LibraryCard" TargetType="Border">
             <Setter Property="Width" Value="190"/>
             <Setter Property="Margin" Value="0,0,14,14"/>
@@ -204,8 +218,11 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource LibraryCard}">
+                                <Border Style="{StaticResource LibraryCard}"
+                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        ContextMenu="{StaticResource LibraryItemMenu}">
                                     <Border.InputBindings>
+                                        <MouseBinding MouseAction="RightClick" Command="{Binding DataContext.SelectItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
                                         <MouseBinding MouseAction="LeftClick" Command="{Binding DataContext.SelectItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
                                     </Border.InputBindings>
                                     <StackPanel>
@@ -238,7 +255,9 @@
                     <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,24"
                             Visibility="{Binding ViewMode, Converter={StaticResource EnumEqualsToVisibility}, ConverterParameter=List}">
                         <DataGrid Style="{StaticResource FlatDataGrid}" ItemsSource="{Binding RecentDownloads}"
-                                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}" MaxHeight="450">
+                                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}" MaxHeight="450"
+                                  SelectionMode="Extended" RowStyle="{StaticResource LibraryRowStyle}"
+                                  controls:DataGridBehaviors.SelectRowOnRightClick="True">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Width="36">
                                     <DataGridTemplateColumn.CellTemplate>

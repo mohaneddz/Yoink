@@ -64,7 +64,21 @@ public partial class LibraryViewModel : ObservableObject
 
     [RelayCommand] private void SelectMediaFilter(LibraryMediaFilter filter) => SelectedFilter = filter;
     [RelayCommand] private void SetViewMode(LibraryViewMode mode) => ViewMode = mode;
-    [RelayCommand] private void SelectItem(LibraryItem item) => SelectedItem = item;
+    [RelayCommand]
+    private void SelectItem(LibraryItem item)
+    {
+        var additive = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control);
+        if (additive)
+        {
+            item.IsSelected = !item.IsSelected;
+        }
+        else
+        {
+            foreach (var other in RecentDownloads) other.IsSelected = other == item;
+        }
+
+        SelectedItem = item;
+    }
     [RelayCommand] private void ClearSearch() => SearchText = string.Empty;
     [RelayCommand] private async Task Refresh() => await LoadAsync();
 
