@@ -191,7 +191,7 @@
                     </StackPanel>
 
                     <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,16">
-                        <DataGrid ItemsSource="{Binding FilteredEntries}" Style="{StaticResource FlatDataGrid}" IsReadOnly="True" FontSize="12" MaxHeight="380">
+                        <DataGrid ItemsSource="{Binding FilteredEntries}" Style="{StaticResource FlatDataGrid}" RowStyle="{StaticResource SelectableRowStyle}" SelectionMode="Extended" IsReadOnly="True" FontSize="12" MaxHeight="380">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="" Width="34">
                                     <DataGridTemplateColumn.CellTemplate>

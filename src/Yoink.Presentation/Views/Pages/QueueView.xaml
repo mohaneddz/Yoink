@@ -65,7 +65,7 @@
             </MenuItem>
         </ContextMenu>
 
-        <Style x:Key="QueueRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowStyle}">
+        <Style x:Key="QueueRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource SelectableRowStyle}">
             <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}"/>
             <Setter Property="ContextMenu" Value="{StaticResource QueueRowMenu}"/>
         </Style>
@@ -176,7 +176,7 @@
                                    Visibility="{Binding VisibleJobCount, Converter={StaticResource CountToVisibility}}"/>
             <DataGrid Visibility="{Binding VisibleJobCount, Converter={StaticResource CountToVisibility}, ConverterParameter=Invert}"
                       ItemsSource="{Binding FilteredJobs}" SelectedItem="{Binding SelectedJob}"
-                      Style="{StaticResource FlatDataGrid}" RowStyle="{StaticResource QueueRowStyle}"
+                      Style="{StaticResource FlatDataGrid}" SelectionMode="Extended" RowStyle="{StaticResource QueueRowStyle}"
                       IsReadOnly="True"
                       controls:DataGridBehaviors.SelectRowOnRightClick="True" FontSize="11" ColumnHeaderHeight="28">
                 <!-- Scoped to the grid (not the Window) so Space/Delete only act on the queue
