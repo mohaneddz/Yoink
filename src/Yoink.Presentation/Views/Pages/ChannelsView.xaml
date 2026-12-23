@@ -182,8 +182,17 @@
             <DockPanel Grid.Column="2">
                 <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="20" Margin="0,0,0,16">
                     <Grid DataContext="{Binding SelectedChannel}">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid Width="52" Height="52">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0" Width="52" Height="52">
                                 <Grid.Clip>
                                     <EllipseGeometry Center="26,26" RadiusX="26" RadiusY="26"/>
                                 </Grid.Clip>
@@ -192,14 +201,12 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Image images:CachedImage.Source="{Binding AvatarUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
-                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="17"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding HandleMeta}" Style="{StaticResource MetaText}"/>
+                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="17" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding HandleMeta}" Style="{StaticResource MetaText}" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                        </StackPanel>
-                        <StackPanel HorizontalAlignment="Right">
+                        </Grid>
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock Text="LAST CHECKED" Style="{StaticResource FieldLabel}" HorizontalAlignment="Right"/>
                             <TextBlock Text="{Binding LastCheckedText}" FontSize="12" HorizontalAlignment="Right"/>
                             <Button Style="{StaticResource ToolbarLink}" Content="REFRESH UPLOADS" Margin="0,6,0,0" HorizontalAlignment="Right"
@@ -208,28 +215,33 @@
                     </Grid>
                 </Border>
 
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="RECENT UPLOADS" Margin="0,0,22,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Recent Uploads"
+                <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="RECENT UPLOADS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Recent Uploads"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Recent Uploads', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="VIDEOS" Margin="0,0,22,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Videos"
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="VIDEOS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Videos"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Videos', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="SHORTS" Margin="0,0,22,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Shorts"
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="SHORTS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Shorts"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Shorts', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="LIVESTREAMS" Margin="0,0,22,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Livestreams"
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="LIVESTREAMS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Livestreams"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Livestreams', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="PLAYLISTS" Margin="0,0,22,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Playlists"
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="PLAYLISTS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Playlists"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Playlists', Mode=OneWay}"/>
                     <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="ABOUT" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="About"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='About', Mode=OneWay}"/>
-                </StackPanel>
+                </WrapPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource DividerBrush}" Margin="0,-14,0,16"/>
 
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
-                    <TextBlock HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,0,6">
                         <Run Text="{Binding DataContext.SelectedUploadCount, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"/><Run Text=" SELECTED"/>
                     </TextBlock>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="DownloadSelectedButton" Style="{StaticResource PrimaryButton}" Padding="14,9" FontSize="12" Margin="0,0,8,0"
+                    <WrapPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="DownloadSelectedButton" Style="{StaticResource PrimaryButton}" Padding="14,9" FontSize="12" Margin="0,0,8,6"
                                 Click="DownloadSelectedButton_Click"
                                 IsEnabled="{Binding DataContext.HasSelectedUploads, RelativeSource={RelativeSource AncestorType=UserControl}}">
                             <StackPanel Orientation="Horizontal">
@@ -239,22 +251,16 @@
                                 </TextBlock>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,8,0" Command="{Binding DataContext.SelectUnseenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,8,6" Command="{Binding DataContext.SelectUnseenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Width="12" Height="12" Stroke="{DynamicResource TextPrimaryBrush}" Margin="0,0,6,0"/>
                                 <TextBlock Text="SELECT ALL UNSEEN" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,8,0" Command="{Binding DataContext.AddSelectedToQueueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,0,6" Command="{Binding DataContext.AddSelectedToQueueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
                             <TextBlock Text="ADD TO QUEUE" FontWeight="Bold"/>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,8,0" Command="{Binding DataContext.DownloadLatestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                            <TextBlock Text="DOWNLOAD LATEST" FontWeight="Bold"/>
-                        </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Command="{Binding DataContext.MarkAllAsSeenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                            <TextBlock Text="MARK ALL AS SEEN" FontWeight="Bold"/>
-                        </Button>
-                    </StackPanel>
+                    </WrapPanel>
                 </Grid>
 
                 <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -384,8 +390,6 @@
                     </Grid>
 
                     <TextBlock Text="ACTIONS" Style="{StaticResource SectionTitleText}" FontSize="12" Margin="0,0,0,10"/>
-                    <Button Style="{StaticResource SecondaryButton}" Content="OPEN CHANNEL" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
-                            Command="{Binding DataContext.OpenChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                     <Button Style="{StaticResource SecondaryButton}" Content="DOWNLOAD LATEST" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
                             Command="{Binding DataContext.DownloadLatestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                     <Button Style="{StaticResource SecondaryButton}" Content="MARK ALL AS SEEN" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"

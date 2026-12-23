@@ -32,7 +32,6 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="130"/>
-                    <ColumnDefinition Width="150"/>
                     <ColumnDefinition Width="230"/>
                 </Grid.ColumnDefinitions>
 
@@ -60,14 +59,7 @@
                     </StackPanel>
                 </Button>
 
-                <Button Grid.Column="2" Style="{StaticResource PrimaryButton}" Command="{Binding StartDownloadCommand}" Margin="0,0,10,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="{StaticResource IconPlay}" Fill="White" Width="10" Height="10" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="START" FontWeight="Bold" Foreground="White"/>
-                    </StackPanel>
-                </Button>
-
-                <Border Grid.Column="3" Style="{StaticResource Card}" Padding="14,8">
+                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14,8">
                     <StackPanel>
                         <TextBlock Text="TYPE DETECTED" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <StackPanel Orientation="Horizontal">
@@ -445,24 +437,8 @@
                         </Style>
                     </Border.Style>
                     <DockPanel>
-                        <Grid DockPanel.Dock="Top" Margin="18,12,12,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <RadioButton Style="{StaticResource FilterTabButton}" GroupName="StreamType" Margin="0,0,16,0"
-                                             Command="{Binding SelectModeCommand}" CommandParameter="{x:Static vm:DownloadMode.Video}"
-                                             IsChecked="{Binding SelectedMode, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Video, Mode=OneWay}">
-                                    <TextBlock Text="VIDEO"/>
-                                </RadioButton>
-                                <RadioButton Style="{StaticResource FilterTabButton}" GroupName="StreamType" Margin="0,0,16,0"
-                                             Command="{Binding SelectModeCommand}" CommandParameter="{x:Static vm:DownloadMode.Audio}"
-                                             IsChecked="{Binding SelectedMode, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Audio, Mode=OneWay}">
-                                    <TextBlock Text="AUDIO"/>
-                                </RadioButton>
-                                <RadioButton Style="{StaticResource FilterTabButton}" GroupName="StreamType"
-                                             Command="{Binding SelectModeCommand}" CommandParameter="{x:Static vm:DownloadMode.Subtitles}"
-                                             IsChecked="{Binding SelectedMode, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Subtitles, Mode=OneWay}">
-                                    <TextBlock Text="SUBTITLES"/>
-                                </RadioButton>
-                            </StackPanel>
+                        <Grid DockPanel.Dock="Top" Margin="18,12,12,10">
+                            <TextBlock Text="AVAILABLE STREAMS" Style="{StaticResource SectionTitleText}" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Left"/>
                             <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Command="{Binding RefreshStreamsCommand}"
                                     ToolTip="Fetch fresh streams (keeps your quality selection)">
                                 <Path Data="{StaticResource IconRefresh}" Style="{StaticResource Icon}" Width="15" Height="15" Stroke="{DynamicResource TextMutedBrush}"/>

@@ -16,28 +16,6 @@
         <conv:PlaylistAvailabilityToBrushConverter x:Key="AvailabilityBrushConverter"/>
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
-
-        <ContextMenu x:Key="PlaylistBatchMenu">
-            <MenuItem Header="Select all"
-                      Command="{Binding PlacementTarget.DataContext.SelectAllCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Clear selection"
-                      Command="{Binding PlacementTarget.DataContext.ClearSelectionCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconClose}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                </MenuItem.Icon>
-            </MenuItem>
-            <Separator/>
-            <MenuItem Header="Add selected to queue"
-                      Command="{Binding PlacementTarget.DataContext.AddSelectedToQueueCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
-                <MenuItem.Icon>
-                    <Path Data="{StaticResource IconClipboard}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                </MenuItem.Icon>
-            </MenuItem>
-        </ContextMenu>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="40,0,40,24">
@@ -137,15 +115,15 @@
                     </Border>
 
                     <!-- Selection tools -->
-                    <Grid Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource SecondaryButton}" Padding="12,8" FontSize="12" Command="{Binding SelectAllCommand}" Margin="0,0,8,0">
+                    <StackPanel Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button Style="{StaticResource SecondaryButton}" Padding="12,8" FontSize="12" Command="{Binding SelectAllCommand}" Margin="0,0,8,8">
                                 <TextBlock FontWeight="Bold" VerticalAlignment="Center">
                                     <Run Text="SELECT ALL ("/><Run Text="{Binding TotalCount, Mode=OneWay}"/><Run Text=")"/>
                                 </TextBlock>
                             </Button>
-                            <Button Style="{StaticResource SecondaryButton}" Padding="12,8" FontSize="12" Command="{Binding ClearSelectionCommand}" Content="CLEAR" FontWeight="Bold" Margin="0,0,12,0"/>
-                            <Border Style="{StaticResource Card}" Width="220" Height="36">
+                            <Button Style="{StaticResource SecondaryButton}" Padding="12,8" FontSize="12" Command="{Binding ClearSelectionCommand}" Content="CLEAR" FontWeight="Bold" Margin="0,0,12,8"/>
+                            <Border Style="{StaticResource Card}" Width="220" Height="36" Margin="0,0,12,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -156,30 +134,30 @@
                                              Tag="Search videos..."/>
                                 </Grid>
                             </Border>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,0"
+                        </WrapPanel>
+                        <WrapPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,4"
                                          Command="{Binding SelectFilterCommand}" CommandParameter="{x:Static models:PlaylistFilter.All}"
                                          IsChecked="{Binding SelectedFilter, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=All, Mode=OneWay}">
                                 <TextBlock VerticalAlignment="Center"><Run Text="ALL ("/><Run Text="{Binding TotalCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,0"
+                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,4"
                                          Command="{Binding SelectFilterCommand}" CommandParameter="{x:Static models:PlaylistFilter.Available}"
                                          IsChecked="{Binding SelectedFilter, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Available, Mode=OneWay}">
                                 <TextBlock VerticalAlignment="Center"><Run Text="AVAILABLE ("/><Run Text="{Binding AvailableCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,0"
+                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,8,4"
                                          Command="{Binding SelectFilterCommand}" CommandParameter="{x:Static models:PlaylistFilter.Unavailable}"
                                          IsChecked="{Binding SelectedFilter, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Unavailable, Mode=OneWay}">
                                 <TextBlock VerticalAlignment="Center"><Run Text="UNAVAILABLE ("/><Run Text="{Binding UnavailableCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter"
+                            <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="PlFilter" Margin="0,0,0,4"
                                          Command="{Binding SelectFilterCommand}" CommandParameter="{x:Static models:PlaylistFilter.Selected}"
                                          IsChecked="{Binding SelectedFilter, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Selected, Mode=OneWay}">
                                 <TextBlock VerticalAlignment="Center"><Run Text="SELECTED ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                             </RadioButton>
-                        </StackPanel>
-                    </Grid>
+                        </WrapPanel>
+                    </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <CheckBox Style="{StaticResource TableCheckBox}" IsChecked="{Binding SkipAlreadyDownloaded}" Margin="0,0,8,0"/>
@@ -253,13 +231,8 @@
                                 </TextBlock>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}" Margin="0,0,12,0">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}">
                             <TextBlock FontWeight="Bold"><Run Text="ADD SELECTED TO QUEUE ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
-                        </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="16,13" ToolTip="More actions"
-                                ContextMenu="{StaticResource PlaylistBatchMenu}"
-                                controls:ButtonBehaviors.OpensContextMenu="True">
-                            <Path Data="{StaticResource IconMoreVertical}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="{DynamicResource TextPrimaryBrush}"/>
                         </Button>
                     </StackPanel>
                 </StackPanel>
@@ -278,15 +251,18 @@
 
 
                             <Grid Margin="0,0,0,12">
-                                <StackPanel>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
                                     <TextBlock Text="SUBTITLES" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SubtitleLanguage}" Width="200" HorizontalAlignment="Left"/>
+                                    <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SubtitleLanguage}"/>
                                 </StackPanel>
-                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedSubtitles}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Embed subtitles" VerticalAlignment="Center" FontSize="12"/>
-                                    </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" Height="42">
+                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedSubtitles}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Embed" VerticalAlignment="Center" FontSize="12"/>
                                 </StackPanel>
                             </Grid>
 
