@@ -30,7 +30,7 @@
     <DockPanel>
         <Grid DockPanel.Dock="Top" Margin="20,20,20,16">
             <TextBlock VerticalAlignment="Top">
-                <Run Text="SELECTED: 1 ITEM" FontSize="11" FontWeight="Bold" Foreground="#FF6D6D68"/>
+                <Run Text="SELECTED: 1 ITEM" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
             </TextBlock>
             <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Top"
                     Command="{Binding DataContext.Inspector.CloseCommand, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -79,7 +79,7 @@
                         <Button Content="CLEAR" Command="{Binding ClearLogCommand}" Style="{StaticResource TextLinkButton}" ToolTip="Clear log lines"/>
                     </StackPanel>
                 </Grid>
-                <Border Background="{DynamicResource LogPanelBrush}" Padding="12" Height="130" Margin="0,0,0,8">
+                <Border Background="{DynamicResource LogPanelBrush}" Padding="12" Height="130" Margin="0,0,0,16">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding LogLines}">
                             <ItemsControl.ItemTemplate>
@@ -90,7 +90,6 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Border>
-                <TextBlock Text="VIEW FULL LOG" Foreground="{StaticResource OrangePrimaryBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,16"/>
 
                 <Grid>
                     <Grid.ColumnDefinitions>

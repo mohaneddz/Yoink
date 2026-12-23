@@ -25,18 +25,6 @@
             <Setter Property="Margin" Value="0,0,0,12"/>
         </Style>
 
-        <ContextMenu x:Key="LibraryFilterMenu">
-            <MenuItem Header="All media" Command="{Binding PlacementTarget.DataContext.SelectMediaFilterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{x:Static models:LibraryMediaFilter.All}"/>
-            <MenuItem Header="Videos" Command="{Binding PlacementTarget.DataContext.SelectMediaFilterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{x:Static models:LibraryMediaFilter.Video}"/>
-            <MenuItem Header="Audio" Command="{Binding PlacementTarget.DataContext.SelectMediaFilterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{x:Static models:LibraryMediaFilter.Audio}"/>
-            <MenuItem Header="Subtitles" Command="{Binding PlacementTarget.DataContext.SelectMediaFilterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{x:Static models:LibraryMediaFilter.Subtitles}"/>
-            <MenuItem Header="Thumbnails" Command="{Binding PlacementTarget.DataContext.SelectMediaFilterCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{x:Static models:LibraryMediaFilter.Thumbnails}"/>
-            <Separator/>
-            <MenuItem Header="Clear search" Command="{Binding PlacementTarget.DataContext.ClearSearchCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-            <MenuItem Header="Rescan library" Command="{Binding PlacementTarget.DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-            <MenuItem Header="Remove checked records" Command="{Binding PlacementTarget.DataContext.RemoveSelectedRecordsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
-        </ContextMenu>
-
         <ContextMenu x:Key="LibraryItemMenu">
             <MenuItem Header="Play" Command="{Binding PlacementTarget.Tag.PlayCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
             <MenuItem Header="Show in folder" Command="{Binding PlacementTarget.Tag.RevealInFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
@@ -55,7 +43,7 @@
             <Setter Property="Width" Value="190"/>
             <Setter Property="Margin" Value="0,0,14,14"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Style.Triggers>
@@ -95,7 +83,6 @@
         <Grid Grid.Row="1" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="220"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
@@ -110,15 +97,8 @@
                              Tag="Search by title, channel, or tag..."/>
                 </Grid>
             </Border>
-            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Padding="14,0" Height="40" ToolTip="Filter library"
-                    ContextMenu="{StaticResource LibraryFilterMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Data="{StaticResource IconFilter}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0"/>
-                    <TextBlock Text="FILTERS" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
-            <ComboBox Grid.Column="2" Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" Margin="0,0,10,0" Height="40"/>
-            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+            <ComboBox Grid.Column="1" Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" Margin="0,0,10,0" Height="40"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <RadioButton Style="{StaticResource ChipToggleButton}" GroupName="LibViewMode"
                              Command="{Binding SetViewModeCommand}" CommandParameter="{x:Static models:LibraryViewMode.Grid}"
                              IsChecked="{Binding ViewMode, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Grid, Mode=OneWay}"
@@ -180,7 +160,7 @@
                 </StackPanel>
             </RadioButton>
         </StackPanel>
-        <Border Grid.Row="2" Height="1" Background="{DynamicResource DividerBrush}" VerticalAlignment="Bottom" Margin="0,0,0,-16"/>
+        <Border Grid.Row="2" Height="1" Background="{DynamicResource DividerBrush}" VerticalAlignment="Bottom" Margin="0,0,0,16"/>
 
         <Grid Grid.Row="3" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
@@ -425,10 +405,8 @@
                         <TextBlock Text="{Binding SourceUrl}" FontSize="11" Foreground="{StaticResource OrangePrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
 
                         <TextBlock Text="ACTIONS" Style="{StaticResource SectionTitleText}" FontSize="12" Margin="0,0,0,10"/>
-                        <Button Style="{StaticResource SecondaryButton}" Content="PLAY" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
+                        <Button Style="{StaticResource SecondaryButton}" Content="PLAY / OPEN FILE" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
                                 Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                        <Button Style="{StaticResource SecondaryButton}" Content="OPEN FILE" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
-                                Command="{Binding DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                         <Button Style="{StaticResource SecondaryButton}" Content="REVEAL IN FOLDER" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"
                                 Command="{Binding DataContext.RevealInFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                         <Button Style="{StaticResource SecondaryButton}" Content="LOCATE MOVED FILE" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left"

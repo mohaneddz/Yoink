@@ -172,39 +172,39 @@
 
                             <TextBlock Text="NOTIFICATIONS" Style="{StaticResource CardSectionTitle}"/>
                             <Grid Margin="0,0,0,14">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Desktop notifications" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Show Windows tray notifications for selected events." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Show Windows tray notifications for selected events." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DesktopNotifications}" HorizontalAlignment="Right"/>
+                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DesktopNotifications}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <Grid Margin="0,0,0,14" IsEnabled="{Binding DesktopNotifications}">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Download completed" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Notify when a download finishes successfully." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Notify when a download finishes successfully." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnCompletion}" HorizontalAlignment="Right"/>
+                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnCompletion}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <Grid Margin="0,0,0,14" IsEnabled="{Binding DesktopNotifications}">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Download failed" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Notify when a download needs attention." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Notify when a download needs attention." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnFailure}" HorizontalAlignment="Right"/>
+                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnFailure}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <Grid Margin="0,0,0,14" IsEnabled="{Binding DesktopNotifications}">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="New channel uploads" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Notify when a saved channel has new videos." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Notify when a saved channel has new videos." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnNewUploads}" HorizontalAlignment="Right"/>
+                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding NotifyOnNewUploads}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <Grid Margin="0,0,0,20">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Sound notifications" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Play a sound when downloads complete." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Play a sound when downloads complete." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SoundNotifications}" HorizontalAlignment="Right"/>
+                                <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SoundNotifications}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <TextBlock Text="BACKGROUND &amp; STARTUP" Style="{StaticResource CardSectionTitle}"/>
                             <Grid Margin="0,0,0,18">
@@ -452,16 +452,16 @@
                         <StackPanel>
                             <TextBlock Text="ADVANCED" Style="{StaticResource CardSectionTitle}"/>
                             <Grid Margin="0,0,0,16">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Diagnostic logging" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Collect detailed logs for troubleshooting." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Collect detailed logs for troubleshooting." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DiagnosticLogging}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
                             <Grid Margin="0,0,0,18">
-                                <StackPanel HorizontalAlignment="Left">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Verbose output" Style="{StaticResource SettingTitle}"/>
-                                    <TextBlock Text="Show detailed process output in logs." Style="{StaticResource SettingHint}"/>
+                                    <TextBlock Text="Show detailed process output in logs." Style="{StaticResource SettingHint}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding VerboseOutput}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
                             </Grid>
@@ -478,8 +478,9 @@
             </ScrollViewer>
 
             <!-- Right column -->
-            <StackPanel Grid.Column="4">
-                <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,16">
+            <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,16">
                     <StackPanel>
                         <TextBlock Text="SYSTEM INFO" Style="{StaticResource CardSectionTitle}"/>
                         <Grid Margin="0,0,0,10">
@@ -580,56 +581,18 @@
                         </Button>
                     </StackPanel>
                 </Border>
-
-                <Border Style="{StaticResource Card}" Padding="18" Margin="0,0,0,16">
-                    <StackPanel>
-                        <TextBlock Text="APPEARANCE" Style="{StaticResource CardSectionTitle}"/>
-                        <TextBlock Text="Theme" Style="{StaticResource SettingTitle}" FontSize="12" Margin="0,0,0,8"/>
-                        <UniformGrid Columns="3" Margin="0,0,0,14">
-                            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Theme" Content="LIGHT" Command="{Binding SetThemeCommand}" CommandParameter="Light" IsChecked="{Binding Theme, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Light, Mode=OneWay}"/>
-                            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Theme" Content="DARK" Command="{Binding SetThemeCommand}" CommandParameter="Dark" IsChecked="{Binding Theme, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Dark, Mode=OneWay}"/>
-                            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Theme" Content="SYSTEM" Command="{Binding SetThemeCommand}" CommandParameter="System" IsChecked="{Binding Theme, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=System, Mode=OneWay}"/>
-                        </UniformGrid>
-                        <TextBlock Text="Density" Style="{StaticResource SettingTitle}" FontSize="12" Margin="0,0,0,8"/>
-                        <UniformGrid Columns="2">
-                            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Density" Content="COMFORTABLE" Command="{Binding SetDensityCommand}" CommandParameter="Comfortable" IsChecked="{Binding Density, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Comfortable, Mode=OneWay}"/>
-                            <RadioButton Style="{StaticResource SegmentButton}" GroupName="Density" Content="COMPACT" Command="{Binding SetDensityCommand}" CommandParameter="Compact" IsChecked="{Binding Density, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Compact, Mode=OneWay}"/>
-                        </UniformGrid>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Padding="18">
-                    <StackPanel>
-                        <TextBlock Text="ADVANCED" Style="{StaticResource CardSectionTitle}"/>
-                        <Grid Margin="0,0,0,14">
-                            <StackPanel HorizontalAlignment="Left" MaxWidth="180">
-                                <TextBlock Text="Diagnostic logging" Style="{StaticResource SettingTitle}" FontSize="12"/>
-                                <TextBlock Text="Collect detailed logs for troubleshooting." Style="{StaticResource SettingHint}" FontSize="10.5"/>
-                            </StackPanel>
-                            <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DiagnosticLogging}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,14">
-                            <StackPanel HorizontalAlignment="Left" MaxWidth="180">
-                                <TextBlock Text="Verbose output" Style="{StaticResource SettingTitle}" FontSize="12"/>
-                                <TextBlock Text="Show detailed output in logs." Style="{StaticResource SettingHint}" FontSize="10.5"/>
-                            </StackPanel>
-                            <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding VerboseOutput}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-                        </Grid>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,11" Command="{Binding ViewLogsCommand}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <Path Data="{StaticResource IconList}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0"/>
-                                <TextBlock Text="VIEW LOGS" FontWeight="Bold" FontSize="12"/>
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
         <!-- Bottom actions -->
         <Grid Grid.Row="2" Margin="0,16,0,0">
-            <TextBlock Style="{StaticResource StatusMessageText}" Text="{Binding StatusMessage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            <StackPanel Orientation="Horizontal">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
                 <Button Style="{StaticResource PrimaryButton}" Padding="22,13" Command="{Binding SaveChangesCommand}" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource IconCheck}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
@@ -643,7 +606,8 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
-            <Button Style="{StaticResource DestructiveButton}" HorizontalAlignment="Right" Padding="22,12" Command="{Binding ResetDefaultsCommand}">
+            <TextBlock Grid.Column="1" Style="{StaticResource StatusMessageText}" Text="{Binding StatusMessage}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="2" Style="{StaticResource DestructiveButton}" Padding="22,12" Command="{Binding ResetDefaultsCommand}">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="{StaticResource ErrorBrush}" Margin="0,0,8,0"/>
                     <TextBlock Text="RESET DEFAULTS" FontWeight="Bold"/>

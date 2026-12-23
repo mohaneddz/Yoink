@@ -31,6 +31,7 @@
          command — WPF leaves a Binding unresolved rather than throwing. Space/Delete for the Queue
          list live on QueueView itself so they don't fire while typing in an unrelated text field. -->
     <Window.InputBindings>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding NavigateToCommand}" CommandParameter="{x:Static nav:AppPage.Download}"/>
         <KeyBinding Key="D2" Modifiers="Control" Command="{Binding NavigateToCommand}" CommandParameter="{x:Static nav:AppPage.Queue}"/>
         <KeyBinding Key="D3" Modifiers="Control" Command="{Binding NavigateToCommand}" CommandParameter="{x:Static nav:AppPage.Playlists}"/>
         <KeyBinding Key="D4" Modifiers="Control" Command="{Binding NavigateToCommand}" CommandParameter="{x:Static nav:AppPage.Channels}"/>
