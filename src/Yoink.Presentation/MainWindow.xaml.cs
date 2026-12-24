@@ -31,6 +31,8 @@ public partial class MainWindow : Window
         Closing += OnClosing;
     }
 
+    public void PreparePage(object page) => Pages.Prepare(page);
+
     private void RestoreWindowGeometry()
     {
         var s = _settingsService.Current;

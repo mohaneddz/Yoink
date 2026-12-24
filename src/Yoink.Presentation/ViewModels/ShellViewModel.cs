@@ -72,15 +72,18 @@ public partial class ShellViewModel : ObservableObject, INavigationService
         }
     }
 
+    /// <summary>Returns the page's view model, creating it on first use.</summary>
+    public object GetPage(AppPage page)
+    {
+        if (!_pageCache.TryGetValue(page, out var vm)) _pageCache[page] = vm = _pageResolver(page);
+        return vm;
+    }
+
     [RelayCommand]
     private void NavigateTo(AppPage page)
     {
-        var cached = _pageCache.TryGetValue(page, out var vm);
-        if (!cached)
-        {
-            vm = _pageResolver(page);
-            _pageCache[page] = vm;
-        }
+        var visited = _pageCache.ContainsKey(page);
+        var vm = GetPage(page);
 
         // Close the shared inspector when switching pages (unless the user pinned it).
         if (!Inspector.IsPinned && page != CurrentPage)
@@ -89,8 +92,7 @@ public partial class ShellViewModel : ObservableObject, INavigationService
             Inspector.Content = null;
         }
 
-        if (cached && vm is LibraryViewModel library) _ = library.LoadAsync();
-        if (cached && vm is HistoryViewModel history) _ = history.LoadAsync();
+        if (visited && vm is IRefreshablePage refreshable) _ = refreshable.RefreshIfChangedAsync();
         CurrentPage = page;
         CurrentPageViewModel = vm;
     }

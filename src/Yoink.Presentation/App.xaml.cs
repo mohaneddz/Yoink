@@ -80,6 +80,9 @@ public partial class App : System.Windows.Application
 
             // Periodic saved-channel re-checks (spec §7.4) run for the app's lifetime.
             services.GetRequiredService<ChannelWatcherService>().Start();
+
+            foreach (var page in new[] { AppPage.Queue, AppPage.Library, AppPage.History, AppPage.Playlists })
+                await Dispatcher.InvokeAsync(() => mainWindow.PreparePage(shell.GetPage(page)), DispatcherPriority.ApplicationIdle);
         }
         catch (Exception ex)
         {
@@ -188,7 +191,7 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private static void ConfigureServices(IServiceCollection services)
+    internal static void ConfigureServices(IServiceCollection services)
     {
         services.AddYoinkInfrastructure();
         services.AddSingleton<ISystemAccess, SystemAccess>();
