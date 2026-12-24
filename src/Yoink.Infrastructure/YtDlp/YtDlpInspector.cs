@@ -18,6 +18,7 @@ public sealed partial class YtDlpInspector : IMediaInspector
     private readonly IProxyResolver _proxyResolver;
     private readonly ILogger<YtDlpInspector> _logger;
     private readonly PreparedDownloadCache _prepared;
+    private readonly PlaylistListingCache _listings;
 
     public YtDlpInspector(
         ProcessRunner runner,
@@ -25,6 +26,7 @@ public sealed partial class YtDlpInspector : IMediaInspector
         ISettingsService settings,
         IProxyResolver proxyResolver,
         PreparedDownloadCache prepared,
+        PlaylistListingCache listings,
         ILogger<YtDlpInspector> logger)
     {
         _runner = runner;
@@ -32,6 +34,7 @@ public sealed partial class YtDlpInspector : IMediaInspector
         _settings = settings;
         _proxyResolver = proxyResolver;
         _prepared = prepared;
+        _listings = listings;
         _logger = logger;
     }
 
@@ -122,8 +125,15 @@ public sealed partial class YtDlpInspector : IMediaInspector
         }
     }
 
+    public Task<CachedPlaylist?> GetCachedPlaylistAsync(string url, int? limit = null, CancellationToken ct = default) =>
+        _listings.GetAsync(ListingKey(url, limit), ct);
+
+    private string ListingKey(string url, int? limit) =>
+        PlaylistListingCache.KeyFor(url, limit, _settings.Current.Proxy, _settings.Current.CookiesFile);
+
     public async Task<Result<PlaylistMetadata>> InspectPlaylistAsync(string url, int? limit = null, CancellationToken ct = default)
     {
+        var key = ListingKey(url, limit);
         var ensure = await _tools.EnsureAsync(ct: ct).ConfigureAwait(false);
         if (ensure.IsFailure)
         {
@@ -153,13 +163,22 @@ public sealed partial class YtDlpInspector : IMediaInspector
             var result = await PreparationRetry.RunAsync(
                 () => _runner.RunCaptureAsync(_tools.Paths.YtDlpPath, args, ct),
                 result => !result.Success && PreparationRetry.IsTransient(result.StandardError), ct).ConfigureAwait(false);
+            if (!result.Success && IsMissingChannelTab(result.StandardError))
+            {
+                var empty = new PlaylistMetadata { Id = string.Empty, WebpageUrl = url, Title = string.Empty, SourceKind = MediaSourceKind.Channel };
+                await _listings.StoreAsync(key, url, empty).ConfigureAwait(false);
+                return Result<PlaylistMetadata>.Success(empty);
+            }
+
             if (!result.Success || string.IsNullOrWhiteSpace(result.StandardOutput))
             {
                 return Result<PlaylistMetadata>.Failure(FirstError(result.StandardError) ?? "Playlist inspection failed.");
             }
 
             using var doc = JsonDocument.Parse(result.StandardOutput);
-            return Result<PlaylistMetadata>.Success(MapPlaylist(doc.RootElement, url));
+            var playlist = MapPlaylist(doc.RootElement, url);
+            await _listings.StoreAsync(key, url, playlist).ConfigureAwait(false);
+            return Result<PlaylistMetadata>.Success(playlist);
         }
         catch (OperationCanceledException)
         {
@@ -171,6 +190,13 @@ public sealed partial class YtDlpInspector : IMediaInspector
             return Result<PlaylistMetadata>.Failure(ex.Message);
         }
     }
+
+    /// <summary>Channels without Shorts, streams or playlists make yt-dlp fail, but it only means that tab is empty.</summary>
+    internal static bool IsMissingChannelTab(string? error) =>
+        error is not null && MissingTabRegex().IsMatch(error);
+
+    [GeneratedRegex(@"This channel does not have an? \w+ tab", RegexOptions.IgnoreCase)]
+    private static partial Regex MissingTabRegex();
 
     private static MediaMetadata MapMedia(JsonElement root, string requestedUrl)
     {

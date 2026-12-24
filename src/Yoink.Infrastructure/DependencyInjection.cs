@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IToolProvisioner, ToolProvisioner>();
         services.AddSingleton<PreparedDownloadCache>();
+        services.AddSingleton<PlaylistListingCache>();
         services.AddSingleton<IMediaInspector, YtDlpInspector>();
         services.AddSingleton<IDownloadEngine, YtDlpDownloadEngine>();
         services.AddSingleton<IFfmpegService, FfmpegService>();

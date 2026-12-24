@@ -14,4 +14,8 @@ public interface IMediaInspector
 
     /// <summary>Flat playlist/channel listing (entries with basic info, fast).</summary>
     Task<Result<PlaylistMetadata>> InspectPlaylistAsync(string url, int? limit = null, CancellationToken ct = default);
+
+    /// <summary>The last listing fetched for the same link, limit and connection settings, however old. Never uses the network.</summary>
+    Task<CachedPlaylist?> GetCachedPlaylistAsync(string url, int? limit = null, CancellationToken ct = default) =>
+        Task.FromResult<CachedPlaylist?>(null);
 }
