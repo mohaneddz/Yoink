@@ -23,7 +23,7 @@ public enum DownloadMode
 }
 
 /// <summary>Backs the Download page: paste, inspect, configure, and start/queue a download.</summary>
-public partial class DownloadViewModel : ObservableObject
+public partial class DownloadViewModel : ObservableObject, IRefreshablePage
 {
     private readonly IMediaInspector _inspector;
     private readonly DownloadCoordinator _coordinator;
@@ -32,6 +32,7 @@ public partial class DownloadViewModel : ObservableObject
     private readonly INavigationService _navigation;
 
     private MediaMetadata? _metadata;
+    private DownloadPreferences _preferences;
 
     public DownloadViewModel(
         IMediaInspector inspector,
@@ -46,9 +47,25 @@ public partial class DownloadViewModel : ObservableObject
         _system = system;
         _navigation = navigation;
 
-        OutputFolder = settings.Current.DefaultDownloadFolder;
-        FileNameTemplate = settings.Current.FilenameTemplate;
-        Container = settings.Current.PreferredVideoContainer.ToUpperInvariant();
+        _preferences = DownloadPreferences.From(settings.Current);
+        _outputFolder = _preferences.OutputFolder;
+        _fileNameTemplate = _preferences.FilenameTemplate;
+        _container = _preferences.VideoContainer;
+        _quality = _preferences.VideoQuality;
+        _audioContainer = _preferences.AudioContainer;
+        _audioQuality = _preferences.AudioQuality;
+    }
+
+    public Task RefreshIfChangedAsync()
+    {
+        var next = DownloadPreferences.From(_settings.Current);
+        OutputFolder = DownloadPreferences.Follow(OutputFolder, _preferences.OutputFolder, next.OutputFolder);
+        FileNameTemplate = DownloadPreferences.Follow(FileNameTemplate, _preferences.FilenameTemplate, next.FilenameTemplate);
+        Container = DownloadPreferences.Follow(Container, _preferences.VideoContainer, next.VideoContainer);
+        AudioContainer = DownloadPreferences.Follow(AudioContainer, _preferences.AudioContainer, next.AudioContainer);
+        AudioQuality = DownloadPreferences.Follow(AudioQuality, _preferences.AudioQuality, next.AudioQuality);
+        _preferences = next;
+        return Task.CompletedTask;
     }
 
     // ---- Source bar ----
@@ -74,6 +91,7 @@ public partial class DownloadViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsDetectedTypeValid));
         OnPropertyChanged(nameof(DetectedTypeDisplay));
+        OnPropertyChanged(nameof(EmptyStreamsText));
     }
 
     private Task? _currentInspectTask;
@@ -86,7 +104,12 @@ public partial class DownloadViewModel : ObservableObject
     public bool HasVideoResolution => !string.IsNullOrEmpty(MaximumResolutionText);
     public bool CanRefreshStreams => !IsInspecting && !IsRefreshingStreams && !string.IsNullOrWhiteSpace(SourceUrl);
 
-    partial void OnIsInspectingChanged(bool value) => RefreshStreamsCommand.NotifyCanExecuteChanged();
+    partial void OnIsInspectingChanged(bool value)
+    {
+        RefreshStreamsCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(EmptyStreamsText));
+    }
+
     partial void OnIsRefreshingStreamsChanged(bool value) => RefreshStreamsCommand.NotifyCanExecuteChanged();
 
     // ---- Media preview ----
@@ -94,8 +117,6 @@ public partial class DownloadViewModel : ObservableObject
     [ObservableProperty] private string _thumbnailUrl = string.Empty;
     [ObservableProperty] private string _channelName = string.Empty;
     [ObservableProperty] private string _durationText = "—";
-    [ObservableProperty] private string _viewCountText = "—";
-    [ObservableProperty] private string _uploadedAgoText = "—";
     [ObservableProperty] private string _uploadDateText = "—";
     [ObservableProperty] private string _viewCountFullText = "—";
     [ObservableProperty] private string _likeCountText = "—";
@@ -110,38 +131,34 @@ public partial class DownloadViewModel : ObservableObject
     private void SelectMode(DownloadMode mode) => SelectedMode = mode;
 
     // ---- Video controls ----
-    [ObservableProperty] private string _quality = "Best Quality";
-    [ObservableProperty] private string _container = "MP4";
+    [ObservableProperty] private string _quality;
+    [ObservableProperty] private string _container;
     [ObservableProperty] private string _videoCodec = "Any";
-    [ObservableProperty] private string _audioQuality = "Best";
-    [ObservableProperty] private string _audioContainer = "MP3";
+    [ObservableProperty] private string _audioQuality;
+    [ObservableProperty] private string _audioContainer;
     [ObservableProperty] private string _subtitleLanguage = "en";
     [ObservableProperty] private string _subtitleFormat = "SRT";
-    [ObservableProperty] private string _thumbnailFormat = "Best / JPG";
-    [ObservableProperty] private bool _embedSubtitles = true;
+    [ObservableProperty] private string _thumbnailFormat = "JPG";
+    [ObservableProperty] private string? _embeddedSubtitle = NoSubtitle.Code;
     [ObservableProperty] private bool _embedMetadata = true;
     [ObservableProperty] private bool _embedThumbnail = true;
     [ObservableProperty] private string _chapters = "Embed as chapters";
-    [ObservableProperty] private string _outputFolder = string.Empty;
-    [ObservableProperty] private string _fileNameTemplate = "%(title)s [%(id)s].%(ext)s";
+    [ObservableProperty] private string _outputFolder;
+    [ObservableProperty] private string _fileNameTemplate;
 
-    public ObservableCollection<string> QualityOptions { get; } =
-        new() { "Best Quality", "2160p", "1440p", "1080p", "720p", "480p", "360p", "240p" };
-    public ObservableCollection<string> ContainerOptions { get; } = new() { "Any", "MP4", "MKV", "WEBM" };
-    public ObservableCollection<string> VideoCodecOptions { get; } =
-        new() { "Any", "H.264 (AVC)", "H.265 (HEVC)", "VP9", "AV1" };
-    public ObservableCollection<string> AudioQualityOptions { get; } =
-        new() { "Best", "320 kbps", "256 kbps", "192 kbps", "128 kbps", "96 kbps" };
-    public ObservableCollection<string> AudioContainerOptions { get; } =
-        new() { "Any", "MP3", "M4A", "OPUS", "FLAC", "WAV", "AAC" };
-    public ObservableCollection<SubtitleLanguageOption> SubtitleOptions { get; } =
-        new() { new("None", "None") };
-    public ObservableCollection<string> SubtitleFormatOptions { get; } =
-        new() { "SRT", "VTT", "ASS" };
-    public ObservableCollection<string> ThumbnailFormatOptions { get; } =
-        new() { "Best / JPG", "PNG", "WEBP" };
-    public ObservableCollection<string> ChapterOptions { get; } =
-        new() { "Ignore", "Embed as chapters", "Split by chapter" };
+    private static readonly SubtitleLanguageOption NoSubtitle = new("None", DownloadOptions.NoSubtitles);
+
+    public IReadOnlyList<string> ContainerOptions => DownloadOptions.VideoContainers;
+    public IReadOnlyList<string> VideoCodecOptions { get; } = new[] { "Any", "H.264 (AVC)", "H.265 (HEVC)", "VP9", "AV1" };
+    public IReadOnlyList<string> AudioQualityOptions => DownloadOptions.AudioQualities;
+    public IReadOnlyList<string> AudioContainerOptions => DownloadOptions.AudioContainers;
+    public ObservableCollection<SubtitleLanguageOption> SubtitleOptions { get; } = new() { NoSubtitle };
+    public IReadOnlyList<string> SubtitleFormatOptions => DownloadOptions.SubtitleFormats;
+    public IReadOnlyList<string> ThumbnailFormatOptions => DownloadOptions.ThumbnailFormats;
+    public IReadOnlyList<string> ChapterOptions { get; } = new[] { "Ignore", "Embed as chapters", "Split by chapter" };
+
+    /// <summary>Metadata and cover art can only go into video and audio files.</summary>
+    public bool CanEmbedDetails => SelectedMode is DownloadMode.Video or DownloadMode.Audio;
 
     // ---- Available streams ----
     public ObservableCollection<StreamOption> VideoStreams { get; } = new();
@@ -154,10 +171,43 @@ public partial class DownloadViewModel : ObservableObject
 
     public string StreamCountText => SelectedMode switch
     {
-        DownloadMode.Audio => $"{AudioStreams.Count} audio streams available",
-        DownloadMode.Subtitles => $"{SubtitleStreams.Count} subtitle tracks available",
-        _ => $"{VideoStreams.Count} video streams available"
+        DownloadMode.Audio => Counted(AudioStreams.Count, "audio stream"),
+        DownloadMode.Subtitles => Counted(SubtitleStreams.Count, "subtitle track"),
+        _ => Counted(VideoStreams.Count, "video stream")
     };
+
+    private static string Counted(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    /// <summary>Why the stream list is empty; blank while it has rows.</summary>
+    public string EmptyStreamsText
+    {
+        get
+        {
+            var count = SelectedMode switch
+            {
+                DownloadMode.Audio => AudioStreams.Count,
+                DownloadMode.Subtitles => SubtitleStreams.Count,
+                _ => VideoStreams.Count
+            };
+            if (count > 0) return string.Empty;
+            if (IsInspecting) return "Loading streams…";
+            if (!HasInspectedMedia) return "Paste a link to see what you can download.";
+            return SelectedMode switch
+            {
+                DownloadMode.Audio => "The source did not list a separate audio track. Yoink will take the audio from the video.",
+                DownloadMode.Subtitles => "This source has no subtitles.",
+                _ when _metadata?.Formats.Any(f => f.HasVideo) == true => $"No {(VideoCodec == "Any" ? Container : $"{VideoCodec} {Container}")} stream here. Try another format or codec.",
+                _ => "The source did not list its streams. Yoink will download the best version it finds."
+            };
+        }
+    }
+
+    private void RaiseStreamsChanged()
+    {
+        OnPropertyChanged(nameof(StreamCountText));
+        OnPropertyChanged(nameof(SelectedStreamText));
+        OnPropertyChanged(nameof(EmptyStreamsText));
+    }
 
     public string SelectedStreamText => CurrentSelectedStream() is { } stream
         ? $"Selected: {stream.Resolution}"
@@ -186,14 +236,14 @@ public partial class DownloadViewModel : ObservableObject
 
     partial void OnSelectedModeChanged(DownloadMode value)
     {
-        OnPropertyChanged(nameof(StreamCountText));
-        OnPropertyChanged(nameof(SelectedStreamText));
+        OnPropertyChanged(nameof(CanEmbedDetails));
+        RaiseStreamsChanged();
     }
 
     // Choosing a quality preset clears any explicit stream pick so the height-based selector applies.
     partial void OnQualityChanged(string value)
     {
-        if (SelectedVideoStream is not null && SelectedVideoStream.Height != ParseHeight(value))
+        if (SelectedVideoStream is not null && SelectedVideoStream.Height != DownloadOptions.Height(value))
         {
             SelectedVideoStream = null;
         }
@@ -278,7 +328,7 @@ public partial class DownloadViewModel : ObservableObject
             ApplyMetadata(result.Value!, preserveSelection: refresh);
             HasInspectedMedia = true;
             StatusMessage = VideoStreams.Count == 0 && AudioStreams.Count == 0
-                ? "No downloadable streams returned. Try refreshing streams."
+                ? "No streams listed. Refresh to look again, or download the best version Yoink finds."
                 : refresh ? "Streams refreshed." : string.Empty;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -306,57 +356,37 @@ public partial class DownloadViewModel : ObservableObject
     [RelayCommand]
     private async Task StartDownload()
     {
-        if (string.IsNullOrWhiteSpace(SourceUrl))
-        {
-            StatusMessage = "Paste a URL first.";
-            return;
-        }
-
-        if (_currentInspectTask is { IsCompleted: false })
-        {
-            await _currentInspectTask;
-        }
-        else if (!HasInspectedMedia && !IsInspecting)
-        {
-            _currentInspectTask = Inspect();
-            await _currentInspectTask;
-        }
-
-        if (!TryBuildRequest(out var request, out var info))
-        {
-            return;
-        }
-
-        _coordinator.Enqueue(request!, info!, startImmediately: true);
-        _navigation.Navigate(AppPage.Queue);
+        if (await EnqueueAsync(start: true)) _navigation.Navigate(AppPage.Queue);
     }
 
     [RelayCommand]
     private async Task AddToQueue()
     {
+        if (await EnqueueAsync(start: false)) StatusMessage = "Added to queue.";
+    }
+
+    private async Task<bool> EnqueueAsync(bool start)
+    {
         if (string.IsNullOrWhiteSpace(SourceUrl))
         {
             StatusMessage = "Paste a URL first.";
-            return;
+            return false;
         }
 
-        if (_currentInspectTask is { IsCompleted: false })
+        if (_currentInspectTask is { IsCompleted: false } running) await running;
+        else if (!HasInspectedMedia) await (_currentInspectTask = InspectMediaAsync());
+
+        // The lookup already explained why it failed; queueing the same link would only fail again.
+        if (!HasInspectedMedia) return false;
+        if (SelectedMode == DownloadMode.Subtitles && SelectedSubtitleStream is null)
         {
-            await _currentInspectTask;
-        }
-        else if (!HasInspectedMedia && !IsInspecting)
-        {
-            _currentInspectTask = Inspect();
-            await _currentInspectTask;
+            StatusMessage = SubtitleStreams.Count == 0 ? "This source has no subtitles to download." : "Choose a subtitle language first.";
+            return false;
         }
 
-        if (!TryBuildRequest(out var request, out var info))
-        {
-            return;
-        }
-
-        _coordinator.Enqueue(request!, info!, startImmediately: false);
-        StatusMessage = "Added to queue.";
+        var (request, info) = BuildRequest();
+        _coordinator.Enqueue(request, info, start);
+        return true;
     }
 
     [RelayCommand]
@@ -394,16 +424,8 @@ public partial class DownloadViewModel : ObservableObject
     [RelayCommand]
     private void InsertTemplateVariable(string token) => FileNameTemplate += token;
 
-    private bool TryBuildRequest(out DownloadRequest? request, out EnqueueInfo? info)
+    private (DownloadRequest Request, EnqueueInfo Info) BuildRequest()
     {
-        request = null;
-        info = null;
-        if (string.IsNullOrWhiteSpace(SourceUrl))
-        {
-            StatusMessage = "Paste a URL first.";
-            return false;
-        }
-
         var kind = SelectedMode switch
         {
             DownloadMode.Audio => DownloadKind.Audio,
@@ -415,10 +437,9 @@ public partial class DownloadViewModel : ObservableObject
         var settings = _settings.Current;
         var title = _metadata?.Title ?? SourceUrl;
         var channel = _metadata?.Channel ?? string.Empty;
-        var videoOutputContainer = ResolveVideoOutputContainer(settings.PreferredVideoContainer);
-        var audioOutputContainer = ResolveAudioOutputContainer(settings.PreferredAudioContainer);
+        var embeddedSubtitle = EmbeddedSubtitle is null || EmbeddedSubtitle == NoSubtitle.Code ? null : EmbeddedSubtitle;
 
-        request = new DownloadRequest
+        var request = new DownloadRequest
         {
             Url = SourceUrl.Trim(),
             Kind = kind,
@@ -429,19 +450,21 @@ public partial class DownloadViewModel : ObservableObject
                 DownloadKind.Audio => SelectedAudioStream?.FormatId,
                 _ => null
             },
-            MaxHeight = kind == DownloadKind.Video && SelectedVideoStream?.Height > 0 ? SelectedVideoStream.Height : kind == DownloadKind.Video ? ParseHeight(Quality) : 0,
-            VideoContainer = videoOutputContainer,
-            AudioContainer = audioOutputContainer,
-            VideoCodecPreference = VideoCodec is "Any" or "Auto" ? null : VideoCodec,
-            AudioQuality = MapAudioQuality(AudioQuality),
+            MaxHeight = kind == DownloadKind.Video && SelectedVideoStream?.Height > 0 ? SelectedVideoStream.Height : kind == DownloadKind.Video ? DownloadOptions.Height(Quality) : 0,
+            VideoContainer = Container.ToLowerInvariant(),
+            AudioContainer = AudioContainer.ToLowerInvariant(),
+            VideoCodecPreference = VideoCodec == "Any" ? null : VideoCodec,
+            AudioQuality = DownloadOptions.AudioQuality(AudioQuality),
             OutputFolder = string.IsNullOrWhiteSpace(OutputFolder) ? settings.DefaultDownloadFolder : OutputFolder,
             FilenameTemplate = string.IsNullOrWhiteSpace(FileNameTemplate) ? settings.FilenameTemplate : FileNameTemplate,
-            EmbedSubtitles = false,
+            EmbedSubtitles = kind == DownloadKind.Video && embeddedSubtitle is not null,
             EmbedMetadata = EmbedMetadata,
             EmbedThumbnail = EmbedThumbnail,
+            EmbedChapters = Chapters != "Ignore",
             SplitChapters = Chapters == "Split by chapter",
-            SubtitleLanguages = MapSubtitleLang(SubtitleLanguage),
+            SubtitleLanguages = (kind == DownloadKind.Subtitles ? SelectedSubtitleStream?.LanguageCode : embeddedSubtitle) ?? "en.*",
             SubtitleFormat = SubtitleFormat.ToLowerInvariant(),
+            ThumbnailFormat = ThumbnailFormat.ToLowerInvariant(),
             CookiesFile = settings.CookiesFile,
             Proxy = settings.Proxy,
             SpeedLimitKbps = settings.DownloadSpeedLimitKbps,
@@ -453,18 +476,17 @@ public partial class DownloadViewModel : ObservableObject
             DownloadKind.Video => SelectedVideoStream?.Resolution ?? Quality,
             DownloadKind.Audio => SelectedAudioStream?.Resolution ?? AudioQuality,
             DownloadKind.Subtitles => SelectedSubtitleStream?.Resolution ?? LanguageDisplayName(SubtitleLanguage),
-            _ => ThumbnailFormat
+            _ => "Thumbnail"
         };
         var formatLabel = kind switch
         {
-            DownloadKind.Audio => audioOutputContainer.ToUpperInvariant(),
-            DownloadKind.Subtitles => SubtitleFormat.ToUpperInvariant(),
-            DownloadKind.Thumbnail => "JPG",
-            _ => videoOutputContainer.ToUpperInvariant()
+            DownloadKind.Audio => AudioContainer,
+            DownloadKind.Subtitles => SubtitleFormat,
+            DownloadKind.Thumbnail => ThumbnailFormat,
+            _ => Container
         };
 
-        info = new EnqueueInfo(title, channel, qualityLabel, formatLabel, _metadata?.ThumbnailUrl, null);
-        return true;
+        return (request, new EnqueueInfo(title, channel, qualityLabel, formatLabel, _metadata?.ThumbnailUrl, null));
     }
 
     private void ApplyMetadata(MediaMetadata m, bool preserveSelection = false)
@@ -475,19 +497,18 @@ public partial class DownloadViewModel : ObservableObject
         ThumbnailUrl = m.ThumbnailUrl ?? string.Empty;
         ChannelName = m.Channel ?? m.Uploader ?? string.Empty;
         DurationText = Formatting.Duration(m.DurationSeconds);
-        ViewCountText = m.ViewCount is { } vc ? $"{Formatting.Count(vc)} views" : "—";
         ViewCountFullText = Formatting.FullCount(m.ViewCount);
         LikeCountText = Formatting.Count(m.LikeCount);
-        UploadedAgoText = Formatting.RelativeDate(m.UploadDate);
         UploadDateText = Formatting.ShortDate(m.UploadDate);
         DescriptionPreview = Truncate(m.Description, 220);
         DetectedType = MapKind(m.SourceKind);
 
         var subCount = m.SubtitleLanguages.Count(IsUsableSubtitleLanguage);
-        SubtitleAvailabilityText = subCount > 0 ? $"Subtitles available ({subCount})" : "No subtitles";
+        SubtitleAvailabilityText = subCount > 0 ? $"Subtitles available ({subCount})"
+            : m.AutomaticCaptionLanguages.Count > 0 ? "Automatic captions only" : "No subtitles";
 
         RebuildSubtitleOptions(m);
-        RebuildQualityOptions(m, preserveSelection);
+        ChooseQuality(m, preserveSelection);
         RebuildStreams(m);
     }
 
@@ -514,9 +535,13 @@ public partial class DownloadViewModel : ObservableObject
             .Where(f => f.HasVideo && f.Height is > 0)
             .Where(IsCompatibleVideoContainer)
             .Where(IsCompatibleVideoCodec)
-            .OrderBy(f => IsWatermarked(f) ? 1 : 0) // Clean/unwatermarked streams first
+            // Sources often list the same picture several times (another protocol or a slightly lower bitrate).
+            .GroupBy(f => (f.Height, Fps: Math.Round(f.Fps ?? 0), Codec: ShortCodec(f.VideoCodec), f.IsHdr, Watermarked: IsWatermarked(f)))
+            .Select(group => group.OrderByDescending(f => f.FilesizeBytes is > 0).ThenByDescending(Bitrate).First())
+            .OrderBy(f => IsWatermarked(f) ? 1 : 0)
             .ThenByDescending(f => f.Height)
-            .ThenByDescending(f => f.TotalBitrateKbps ?? 0)
+            .ThenByDescending(f => Container == "MP4" && f.Extension == "mp4")
+            .ThenByDescending(Bitrate)
             .ToList();
 
         var best = videoFormats.FirstOrDefault(f => !IsWatermarked(f)) ?? videoFormats.FirstOrDefault();
@@ -533,9 +558,7 @@ public partial class DownloadViewModel : ObservableObject
                 FormatId = f.FormatId,
                 Height = f.Height ?? 0,
                 Resolution = resLabel,
-                Format = Container.Equals("Any", StringComparison.OrdinalIgnoreCase)
-                    ? (f.Extension ?? "video").ToUpperInvariant()
-                    : Container.ToUpperInvariant(),
+                Format = Container,
                 VideoCodec = ShortCodec(f.VideoCodec),
                 AudioCodec = f.HasAudio ? ShortCodec(f.AudioCodec) : "AUTO",
                 Fps = (int)Math.Round(f.Fps ?? 0),
@@ -571,7 +594,7 @@ public partial class DownloadViewModel : ObservableObject
             {
                 FormatId = f.FormatId,
                 Resolution = bitrate is > 0 ? $"{bitrate:0} kbps" : FriendlyAudioQuality(f.FormatNote),
-                Format = ResolveAudioOutputLabel(f),
+                Format = AudioContainer,
                 VideoCodec = "—",
                 AudioCodec = ShortCodec(f.AudioCodec),
                 Size = FormatStreamSize(f, m.DurationSeconds),
@@ -586,7 +609,10 @@ public partial class DownloadViewModel : ObservableObject
         {
             SubtitleStreams.Add(CreateSubtitleStream(code, false));
         }
-        var targetHeight = previousVideo?.Height ?? ParseHeight(Quality);
+
+        foreach (var code in UsefulAutomaticCaptions(m)) SubtitleStreams.Add(CreateSubtitleStream(code, true));
+
+        var targetHeight = previousVideo?.Height ?? DownloadOptions.Height(Quality);
         var closestHeight = targetHeight > 0
             ? SourceVideoQuality.ClosestHeight(VideoStreams.Select(stream => stream.Height), targetHeight)
             : null;
@@ -595,10 +621,10 @@ public partial class DownloadViewModel : ObservableObject
             ?? VideoStreams.FirstOrDefault(stream => stream.IsRecommended) ?? VideoStreams.FirstOrDefault();
         SelectedAudioStream = AudioStreams.FirstOrDefault(stream => stream.FormatId == previousAudio?.FormatId)
             ?? AudioStreams.FirstOrDefault(stream => stream.IsRecommended) ?? AudioStreams.FirstOrDefault();
-        SelectedSubtitleStream = SubtitleStreams.FirstOrDefault(stream => stream.LanguageCode == previousSubtitle?.LanguageCode)
-            ?? SubtitleStreams.FirstOrDefault(stream => stream.LanguageCode == SubtitleLanguage);
-        OnPropertyChanged(nameof(StreamCountText));
-        OnPropertyChanged(nameof(SelectedStreamText));
+        var preferredSubtitle = SubtitleStreams.FirstOrDefault(stream => stream.LanguageCode == previousSubtitle?.LanguageCode)?.LanguageCode
+            ?? PreferredSubtitle(SubtitleStreams.Select(stream => stream.LanguageCode!));
+        SelectedSubtitleStream = SubtitleStreams.FirstOrDefault(stream => stream.LanguageCode == preferredSubtitle) ?? SubtitleStreams.FirstOrDefault();
+        RaiseStreamsChanged();
     }
 
     private void NotifyMediaBadges()
@@ -616,42 +642,56 @@ public partial class DownloadViewModel : ObservableObject
             : "\u2014";
     }
 
-    private void RebuildQualityOptions(MediaMetadata m, bool preserveSelection)
-    {
-        var previousHeight = SelectedVideoStream?.Height ?? ParseHeight(Quality);
-        var heights = m.Formats.Where(f => f.HasVideo && f.Height is > 0)
-            .OrderBy(f => IsWatermarked(f) ? 1 : 0)
-            .Select(f => f.Height!.Value).Distinct().OrderByDescending(h => h).ToList();
-        QualityOptions.Clear();
-        QualityOptions.Add("Best Quality");
-        foreach (var h in heights)
-        {
-            QualityOptions.Add($"{h}p");
-        }
+    private static double Bitrate(MediaFormat format) => format.TotalBitrateKbps ?? format.VideoBitrateKbps ?? 0;
 
+    private void ChooseQuality(MediaMetadata m, bool preserveSelection)
+    {
+        var previousHeight = SelectedVideoStream?.Height ?? DownloadOptions.Height(Quality);
+        var heights = m.Formats.Where(f => f.HasVideo && f.Height is > 0).Select(f => f.Height!.Value).Distinct().ToList();
         var key = SourceVideoQuality.SourceKey(SourceUrl);
         var saved = _settings.Current.SourceVideoQualities;
         var preferred = preserveSelection ? previousHeight
-            : key is not null && saved is not null && saved.TryGetValue(key, out var remembered) ? remembered : 0;
+            : key is not null && saved is not null && saved.TryGetValue(key, out var remembered) ? remembered
+            : DownloadOptions.Height(_preferences.VideoQuality);
         var closest = preferred > 0 ? SourceVideoQuality.ClosestHeight(heights, preferred) : null;
-        Quality = closest is { } height ? $"{height}p" : "Best Quality";
+        Quality = closest is { } height ? $"{height}p" : DownloadOptions.Best;
     }
 
     private void RebuildSubtitleOptions(MediaMetadata m)
     {
+        var languages = m.SubtitleLanguages.Where(IsUsableSubtitleLanguage).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         SubtitleOptions.Clear();
-        SubtitleOptions.Add(new SubtitleLanguageOption("None", "None"));
-        foreach (var option in m.SubtitleLanguages
-                     .Where(IsUsableSubtitleLanguage)
-                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                     .Select(lang => new SubtitleLanguageOption(lang, LanguageDisplayName(lang)))
-                     .OrderBy(option => option.DisplayName)
-                     .Take(60))
+        SubtitleOptions.Add(NoSubtitle);
+        foreach (var option in languages.Select(code => new SubtitleLanguageOption(code, LanguageDisplayName(code))).OrderBy(option => option.DisplayName))
         {
             SubtitleOptions.Add(option);
         }
 
-        SubtitleLanguage = SubtitleOptions.Any(x => x.Code == "en") ? "en" : SubtitleOptions.FirstOrDefault()?.Code ?? "None";
+        EmbeddedSubtitle = PreferredSubtitle(languages) ?? NoSubtitle.Code;
+        SubtitleLanguage = EmbeddedSubtitle;
+    }
+
+    private string? PreferredSubtitle(IEnumerable<string> codes)
+    {
+        var preferred = DownloadOptions.LanguageCode(_preferences.Subtitles);
+        if (preferred.Length == 0) return null;
+        return codes.Where(code => code.Equals(preferred, StringComparison.OrdinalIgnoreCase)
+                || code.StartsWith(preferred + "-", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(code => code.Length).FirstOrDefault();
+    }
+
+    /// <summary>YouTube offers machine translations into every language; only the spoken and preferred ones are worth listing.</summary>
+    private IEnumerable<string> UsefulAutomaticCaptions(MediaMetadata m)
+    {
+        var preferred = DownloadOptions.LanguageCode(_preferences.Subtitles);
+        var few = m.AutomaticCaptionLanguages.Count <= 5;
+        return m.AutomaticCaptionLanguages
+            .Where(IsUsableSubtitleLanguage)
+            .Except(m.SubtitleLanguages, StringComparer.OrdinalIgnoreCase)
+            .Where(code => few || code.EndsWith("-orig", StringComparison.OrdinalIgnoreCase)
+                || code.Equals(preferred, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(LanguageDisplayName);
     }
 
     partial void OnContainerChanged(string value) => RebuildFilteredStreams();
@@ -676,8 +716,7 @@ public partial class DownloadViewModel : ObservableObject
         SelectedVideoStream = null;
         SelectedAudioStream = null;
         SelectedSubtitleStream = null;
-        OnPropertyChanged(nameof(StreamCountText));
-        OnPropertyChanged(nameof(SelectedStreamText));
+        RaiseStreamsChanged();
     }
 
     private bool IsCompatibleVideoContainer(MediaFormat format)
@@ -685,18 +724,15 @@ public partial class DownloadViewModel : ObservableObject
         var extension = format.Extension?.TrimStart('.').ToLowerInvariant();
         return Container.ToUpperInvariant() switch
         {
-            "ANY" => true,
-            "MP4" => extension == "mp4",
+            // MP4 and MKV can hold any of these codecs, whichever container the source delivers them in.
             "WEBM" => extension == "webm",
-            // MKV is a merge/output container and accepts all source video codecs.
-            "MKV" => true,
             _ => true
         };
     }
 
     private bool IsCompatibleVideoCodec(MediaFormat format)
     {
-        if (VideoCodec is "Any" or "Auto")
+        if (VideoCodec == "Any")
         {
             return true;
         }
@@ -716,60 +752,11 @@ public partial class DownloadViewModel : ObservableObject
         var codec = ShortCodec(format.AudioCodec);
         return AudioContainer.ToUpperInvariant() switch
         {
-            "ANY" => true,
             "M4A" or "AAC" => extension is "m4a" or "mp4" || codec == "AAC",
             "OPUS" => extension is "webm" or "opus" || codec == "Opus",
             // These are conversion targets; any known source audio stream can produce them.
             "MP3" or "FLAC" or "WAV" => true,
             _ => true
-        };
-    }
-
-    private string ResolveVideoOutputContainer(string fallback)
-    {
-        if (!Container.Equals("Any", StringComparison.OrdinalIgnoreCase))
-        {
-            return Container.ToLowerInvariant();
-        }
-
-        var selected = SelectedVideoStream?.Format?.ToLowerInvariant();
-        return selected is "mp4" or "webm" or "mkv" ? selected : fallback.ToLowerInvariant();
-    }
-
-    private string ResolveAudioOutputContainer(string fallback)
-    {
-        if (!AudioContainer.Equals("Any", StringComparison.OrdinalIgnoreCase))
-        {
-            return AudioContainer.ToLowerInvariant();
-        }
-
-        if (SelectedAudioStream is { } selected)
-        {
-            if (selected.AudioCodec.Equals("Opus", StringComparison.OrdinalIgnoreCase))
-            {
-                return "opus";
-            }
-            if (selected.AudioCodec.Equals("AAC", StringComparison.OrdinalIgnoreCase))
-            {
-                return "m4a";
-            }
-        }
-
-        return fallback.ToLowerInvariant();
-    }
-
-    private string ResolveAudioOutputLabel(MediaFormat format)
-    {
-        if (!AudioContainer.Equals("Any", StringComparison.OrdinalIgnoreCase))
-        {
-            return AudioContainer.ToUpperInvariant();
-        }
-
-        return ShortCodec(format.AudioCodec) switch
-        {
-            "Opus" => "OPUS",
-            "AAC" => "M4A",
-            _ => (format.Extension ?? "AUDIO").ToUpperInvariant()
         };
     }
 
@@ -864,25 +851,6 @@ public partial class DownloadViewModel : ObservableObject
         if (c.StartsWith("opus")) return "Opus";
         return codec.Split('.')[0].ToUpperInvariant();
     }
-
-    private static int ParseHeight(string quality)
-    {
-        var digits = new string(quality.TakeWhile(char.IsDigit).ToArray());
-        return int.TryParse(digits, out var h) ? h : 0;
-    }
-
-    private static string MapAudioQuality(string label) => label switch
-    {
-        "Best" => "0",
-        _ => new string(label.TakeWhile(char.IsDigit).ToArray()) is { Length: > 0 } k ? $"{k}K" : "0"
-    };
-
-    private static string MapSubtitleLang(string label) => label switch
-    {
-        "None" => "en.*",
-        "English" => "en.*",
-        _ => $"{label}.*"
-    };
 
     private static DetectedSourceType MapKind(MediaSourceKind kind) => kind switch
     {

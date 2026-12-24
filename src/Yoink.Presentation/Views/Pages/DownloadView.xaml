@@ -111,20 +111,8 @@
 
                     <StackPanel Grid.Column="1" Margin="0,0,20,0">
                         <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <Ellipse Width="22" Height="22" Fill="{StaticResource OrangePrimaryBrush}"/>
-                            <TextBlock Text="{Binding ChannelName}" Foreground="{StaticResource OrangePrimaryBrush}" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <TextBlock Text="{Binding DurationText}" Style="{StaticResource MetaText}"/>
-                            <TextBlock Text=" • " Style="{StaticResource MetaText}"/>
-                            <TextBlock Text="{Binding ViewCountText}" Style="{StaticResource MetaText}"/>
-                            <TextBlock Text=" • " Style="{StaticResource MetaText}"/>
-                            <TextBlock Text="{Binding UploadedAgoText}" Style="{StaticResource MetaText}"/>
-                        </StackPanel>
                         <TextBlock Text="{Binding DescriptionPreview}" Style="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                         <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Margin="0,0,8,0"><TextBlock Text="VIDEO" Style="{StaticResource BadgeText}"/></Border>
                             <Border Style="{StaticResource Badge}" Margin="0,0,8,0">
                                 <TextBlock Text="{Binding SourceDisplayName}" Style="{StaticResource BadgeText}"/>
                             </Border>
@@ -197,231 +185,91 @@
                     <ColumnDefinition Width="500"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- VIDEO OPTIONS -->
-                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20"
-                        Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Video}">
+                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20" VerticalAlignment="Top">
                     <StackPanel>
-                        <WrapPanel>
-                             <StackPanel Style="{StaticResource FieldStack}" Width="150">
-                                <TextBlock Text="CONTAINER" Style="{StaticResource FieldLabel}"/>
+                        <WrapPanel Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Video}">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
+                                <TextBlock Text="FORMAT" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding ContainerOptions}" SelectedItem="{Binding Container}" Height="42"/>
                             </StackPanel>
                             <StackPanel Style="{StaticResource FieldStack}" Width="170">
                                 <TextBlock Text="VIDEO CODEC" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding VideoCodecOptions}" SelectedItem="{Binding VideoCodec}" Height="42"/>
                             </StackPanel>
-                        </WrapPanel>
-
-                        <WrapPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="140">
-                                <TextBlock Text="EMBED METADATA" Style="{StaticResource FieldLabel}"/>
-                                <StackPanel Orientation="Horizontal" Height="42" VerticalAlignment="Center">
-                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedMetadata}"/>
-                                    <TextBlock Text="{Binding EmbedMetadata, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                </StackPanel>
+                            <StackPanel Style="{StaticResource FieldStack}" Width="170">
+                                <TextBlock Text="SUBTITLES" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleOptions}" SelectedValuePath="Code" SelectedValue="{Binding EmbeddedSubtitle}" Height="42"/>
                             </StackPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="140">
-                                <TextBlock Text="EMBED THUMBNAIL" Style="{StaticResource FieldLabel}"/>
-                                <StackPanel Orientation="Horizontal" Height="42" VerticalAlignment="Center">
-                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedThumbnail}"/>
-                                    <TextBlock Text="{Binding EmbedThumbnail, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </WrapPanel>
-
-                        <Grid Margin="0,0,0,16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="200"/>
-                                <ColumnDefinition Width="16"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="190">
                                 <TextBlock Text="CHAPTERS" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding ChapterOptions}" SelectedItem="{Binding Chapters}" Height="42"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="OUTPUT FOLDER" Style="{StaticResource FieldLabel}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="10"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder}" Style="{StaticResource FieldTextBox}" IsReadOnly="True" Height="42"/>
-                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="16,0" Command="{Binding BrowseOutputFolderCommand}">
-                                        <TextBlock Text="BROWSE" FontWeight="Bold" FontSize="12"/>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel>
-                            <TextBlock Text="FILE NAME TEMPLATE" Style="{StaticResource FieldLabel}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding FileNameTemplate}" Style="{StaticResource FieldTextBox}" Height="42"/>
-                                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="13,0" ToolTip="Insert variable"
-                                        ContextMenu="{StaticResource TemplateVariableMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
-                                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- AUDIO OPTIONS -->
-                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20"
-                        Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Audio}">
-                    <StackPanel>
-                        <WrapPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="200">
-                                <TextBlock Text="AUDIO FORMAT" Style="{StaticResource FieldLabel}"/>
+                        </WrapPanel>
+                        <WrapPanel Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Audio}">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
+                                <TextBlock Text="FORMAT" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding AudioContainerOptions}" SelectedItem="{Binding AudioContainer}" Height="42"/>
                             </StackPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="140">
-                                <TextBlock Text="EMBED METADATA" Style="{StaticResource FieldLabel}"/>
-                                <StackPanel Orientation="Horizontal" Height="42" VerticalAlignment="Center">
-                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedMetadata}"/>
-                                    <TextBlock Text="{Binding EmbedMetadata, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </StackPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="140">
-                                <TextBlock Text="EMBED COVER ART" Style="{StaticResource FieldLabel}"/>
-                                <StackPanel Orientation="Horizontal" Height="42" VerticalAlignment="Center">
-                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedThumbnail}"/>
-                                    <TextBlock Text="{Binding EmbedThumbnail, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                </StackPanel>
+                            <StackPanel Style="{StaticResource FieldStack}" Width="170">
+                                <TextBlock Text="QUALITY" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding AudioQualityOptions}" SelectedItem="{Binding AudioQuality}" Height="42"/>
                             </StackPanel>
                         </WrapPanel>
-
-                        <Grid Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Text="OUTPUT FOLDER" Style="{StaticResource FieldLabel}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="10"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder}" Style="{StaticResource FieldTextBox}" IsReadOnly="True" Height="42"/>
-                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="16,0" Command="{Binding BrowseOutputFolderCommand}">
-                                        <TextBlock Text="BROWSE" FontWeight="Bold" FontSize="12"/>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel>
-                            <TextBlock Text="FILE NAME TEMPLATE" Style="{StaticResource FieldLabel}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding FileNameTemplate}" Style="{StaticResource FieldTextBox}" Height="42"/>
-                                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="13,0" ToolTip="Insert variable"
-                                        ContextMenu="{StaticResource TemplateVariableMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
-                                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- SUBTITLES OPTIONS -->
-                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20"
-                        Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Subtitles}">
-                    <StackPanel>
-                        <WrapPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="160">
+                        <WrapPanel Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Subtitles}">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
                                 <TextBlock Text="FORMAT" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleFormatOptions}" SelectedItem="{Binding SubtitleFormat}" Height="42"/>
                             </StackPanel>
                         </WrapPanel>
-
-                        <Grid Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Text="OUTPUT FOLDER" Style="{StaticResource FieldLabel}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="10"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder}" Style="{StaticResource FieldTextBox}" IsReadOnly="True" Height="42"/>
-                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="16,0" Command="{Binding BrowseOutputFolderCommand}">
-                                        <TextBlock Text="BROWSE" FontWeight="Bold" FontSize="12"/>
-                                    </Button>
-                                </Grid>
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel>
-                            <TextBlock Text="FILE NAME TEMPLATE" Style="{StaticResource FieldLabel}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding FileNameTemplate}" Style="{StaticResource FieldTextBox}" Height="42"/>
-                                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="13,0" ToolTip="Insert variable"
-                                        ContextMenu="{StaticResource TemplateVariableMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
-                                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- THUMBNAIL OPTIONS -->
-                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="20"
-                        Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Thumbnail}">
-                    <StackPanel>
-                        <WrapPanel>
-                            <StackPanel Style="{StaticResource FieldStack}" Width="200">
-                                <TextBlock Text="IMAGE FORMAT" Style="{StaticResource FieldLabel}"/>
+                        <WrapPanel Visibility="{Binding SelectedMode, Converter={StaticResource EnumEqualsToVisibilityConverter}, ConverterParameter=Thumbnail}">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
+                                <TextBlock Text="FORMAT" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding ThumbnailFormatOptions}" SelectedItem="{Binding ThumbnailFormat}" Height="42"/>
                             </StackPanel>
                         </WrapPanel>
-
-                        <Grid Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Text="OUTPUT FOLDER" Style="{StaticResource FieldLabel}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="10"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding OutputFolder}" Style="{StaticResource FieldTextBox}" IsReadOnly="True" Height="42"/>
-                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="16,0" Command="{Binding BrowseOutputFolderCommand}">
-                                        <TextBlock Text="BROWSE" FontWeight="Bold" FontSize="12"/>
-                                    </Button>
-                                </Grid>
+                        <WrapPanel Visibility="{Binding CanEmbedDetails, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
+                                <TextBlock Text="EMBED METADATA" Style="{StaticResource FieldLabel}"/>
+                                <StackPanel Orientation="Horizontal" Height="42">
+                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedMetadata}"/>
+                                    <TextBlock Text="{Binding EmbedMetadata, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </StackPanel>
                             </StackPanel>
+                            <StackPanel Style="{StaticResource FieldStack}" Width="150">
+                                <TextBlock Text="EMBED THUMBNAIL" Style="{StaticResource FieldLabel}"/>
+                                <StackPanel Orientation="Horizontal" Height="42">
+                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedThumbnail}"/>
+                                    <TextBlock Text="{Binding EmbedThumbnail, Converter={StaticResource OnOffConverter}}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <TextBlock Text="OUTPUT FOLDER" Style="{StaticResource FieldLabel}"/>
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding OutputFolder}" Style="{StaticResource FieldTextBox}" IsReadOnly="True" Height="42"/>
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="16,0" Command="{Binding BrowseOutputFolderCommand}">
+                                <TextBlock Text="BROWSE" FontWeight="Bold" FontSize="12"/>
+                            </Button>
                         </Grid>
 
-                        <StackPanel>
-                            <TextBlock Text="FILE NAME TEMPLATE" Style="{StaticResource FieldLabel}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0" Text="{Binding FileNameTemplate}" Style="{StaticResource FieldTextBox}" Height="42"/>
-                                <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="13,0" ToolTip="Insert variable"
-                                        ContextMenu="{StaticResource TemplateVariableMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
-                                    <Path Data="{StaticResource IconPlus}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
+                        <TextBlock Text="FILE NAME TEMPLATE" Style="{StaticResource FieldLabel}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding FileNameTemplate}" Style="{StaticResource FieldTextBox}" Height="42"/>
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="42" Padding="13,0" ToolTip="Insert variable"
+                                    ContextMenu="{StaticResource TemplateVariableMenu}" controls:ButtonBehaviors.OpensContextMenu="True">
+                                <Path Data="{StaticResource IconPlus}" Style="{StaticResource Icon}" Width="13" Height="13" Stroke="{DynamicResource TextPrimaryBrush}"/>
+                            </Button>
+                        </Grid>
                     </StackPanel>
                 </Border>
 
@@ -453,6 +301,12 @@
                         </Grid>
 
                         <Grid>
+                        <TextBlock Text="{Binding EmptyStreamsText}" TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="40,48,40,8" Panel.ZIndex="1" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource MetaText}"/>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <DataGrid ItemsSource="{Binding VideoStreams}" SelectedItem="{Binding SelectedVideoStream}"
                                   Style="{StaticResource FlatDataGrid}" Margin="2,0"
                                   IsReadOnly="True"
