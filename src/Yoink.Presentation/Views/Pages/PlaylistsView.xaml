@@ -14,7 +14,6 @@
     <UserControl.Resources>
         <conv:EnumEqualsConverter x:Key="EnumEqualsConverter"/>
         <conv:PlaylistAvailabilityToBrushConverter x:Key="AvailabilityBrushConverter"/>
-        <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
     </UserControl.Resources>
 
@@ -70,8 +69,10 @@
                 </Border>
             </Grid>
 
-            <TextBlock Text="Paste a playlist link and choose Inspect to see its entries." Style="{StaticResource MetaText}" Margin="0,12,0,0"
-                       Visibility="{Binding HasPlaylist, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+            <shared:EmptyStateView IconData="{StaticResource IconLayers}" Title="No playlist open" Margin="0,80,0,0"
+                                   Subtitle="Paste a playlist link to choose which videos to download."
+                                   Visibility="{Binding ShowEmptyState, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            <shared:SkeletonRowsView Visibility="{Binding ShowSkeleton, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             <Grid Visibility="{Binding HasPlaylist, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -90,9 +91,6 @@
                             <Border Grid.Column="0" Background="#FF2B3542" Height="130" Margin="0,0,20,0" VerticalAlignment="Top" CornerRadius="4" ClipToBounds="True">
                                 <Grid>
                                     <Image images:CachedImage.Source="{Binding PlaylistThumbnailUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                    <Border Background="#CC000000" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" CornerRadius="2">
-                                        <TextBlock Text="{Binding VideoCountText}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
-                                    </Border>
                                 </Grid>
                             </Border>
                             <StackPanel Grid.Column="1">
@@ -203,35 +201,20 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="FORMAT" Binding="{Binding Format}" Width="1.1*"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
 
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource PrimaryButton}" Padding="20,13" Command="{Binding DownloadSelectedCommand}" Margin="0,0,12,0">
+                        <Button Style="{StaticResource PrimaryButton}" Padding="20,13" Command="{Binding DownloadSelectedCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,12,0">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Path Data="{StaticResource IconDownload}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
                                     <TextBlock Foreground="White" FontWeight="Bold"><Run Text="DOWNLOAD SELECTED ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                                 </StackPanel>
-                                <TextBlock Text="{Binding EstimatedDurationText}" Foreground="White" FontSize="10" Opacity="0.85" HorizontalAlignment="Center" Margin="0,2,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                                <Trigger Property="Text" Value="—">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </Trigger>
-                                                <Trigger Property="Text" Value="">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}" IsEnabled="{Binding HasSelection}">
                             <TextBlock FontWeight="Bold"><Run Text="ADD SELECTED TO QUEUE ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
                         </Button>
                     </StackPanel>
@@ -243,28 +226,16 @@
                         <StackPanel>
                             <TextBlock Text="BATCH SETTINGS" Style="{StaticResource SectionTitleText}" Margin="0,0,0,14"/>
 
-                            <TextBlock Text="COMMON FORMAT" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="FORMAT" Style="{StaticResource FieldLabel}"/>
                             <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding FormatOptions}" SelectedItem="{Binding CommonFormat}" Margin="0,0,0,12"/>
 
-                            <TextBlock Text="VIDEO QUALITY" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="QUALITY" Style="{StaticResource FieldLabel}"/>
                             <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding VideoQualityOptions}" SelectedItem="{Binding VideoQuality}" Margin="0,0,0,12"/>
 
-
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="SUBTITLES" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SubtitleLanguage}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" Height="42">
-                                    <ToggleButton Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EmbedSubtitles}" Margin="0,0,8,0"/>
-                                    <TextBlock Text="Embed" VerticalAlignment="Center" FontSize="12"/>
-                                </StackPanel>
-                            </Grid>
+                            <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowSubtitles, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="SUBTITLES" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding SubtitleOptions}" SelectedItem="{Binding SubtitleLanguage}"/>
+                            </StackPanel>
 
                             <TextBlock Text="NAMING TEMPLATE" Style="{StaticResource FieldLabel}"/>
                             <Grid Margin="0,0,0,12">
@@ -301,16 +272,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Padding="18">
-                        <StackPanel>
-                            <TextBlock Text="PLAYLIST STATS" Style="{StaticResource SectionTitleText}" Margin="0,0,0,14"/>
-                            <Grid Margin="0,0,0,10"><TextBlock Text="Total videos" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding TotalCount}" FontWeight="Bold" HorizontalAlignment="Right"/></Grid>
-                            <Grid Margin="0,0,0,10"><TextBlock Text="Available" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding AvailableCount}" FontWeight="Bold" HorizontalAlignment="Right"/></Grid>
-                            <Grid Margin="0,0,0,10"><TextBlock Text="Unavailable" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding UnavailableCount}" FontWeight="Bold" HorizontalAlignment="Right"/></Grid>
-                            <Grid Margin="0,0,0,10"><TextBlock Text="Selected" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding SelectedCount}" FontWeight="Bold" HorizontalAlignment="Right"/></Grid>
-                            <Grid Margin="0,0,0,10"><TextBlock Text="Total duration (est.)" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding TotalDurationText}" FontWeight="Bold" HorizontalAlignment="Right"/></Grid>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
             </Grid>
         </StackPanel>

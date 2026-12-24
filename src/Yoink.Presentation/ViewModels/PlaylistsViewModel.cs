@@ -18,7 +18,7 @@ using PlaylistEntry = Yoink.Presentation.ViewModels.Models.PlaylistEntry;
 namespace Yoink.Presentation.ViewModels;
 
 /// <summary>Backs the Playlists page: inspect a playlist and batch-download/queue selected entries.</summary>
-public partial class PlaylistsViewModel : ObservableObject
+public partial class PlaylistsViewModel : ObservableObject, IRefreshablePage
 {
     private readonly IMediaInspector _inspector;
     private readonly DownloadCoordinator _coordinator;
@@ -27,7 +27,10 @@ public partial class PlaylistsViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly ILibraryRepository _library;
     private readonly ICollectionView _filteredEntries;
-    private int _urlVersion;
+    private static readonly TimeSpan ListingMaxAge = TimeSpan.FromMinutes(15);
+    private DownloadPreferences _preferences;
+    private CancellationTokenSource? _inspection;
+    private bool _isChangingSelection;
 
     public PlaylistsViewModel(
         IMediaInspector inspector,
@@ -44,9 +47,24 @@ public partial class PlaylistsViewModel : ObservableObject
         _navigation = navigation;
         _library = library;
 
-        _outputFolder = settings.Current.DefaultDownloadFolder;
+        _preferences = DownloadPreferences.From(settings.Current);
+        _outputFolder = _preferences.OutputFolder;
+        _commonFormat = _preferences.VideoContainer;
+        _videoQuality = _preferences.VideoQuality;
+        _subtitleLanguage = _preferences.Subtitles;
         _filteredEntries = CollectionViewSource.GetDefaultView(Entries);
         _filteredEntries.Filter = FilterEntry;
+    }
+
+    public Task RefreshIfChangedAsync()
+    {
+        var next = DownloadPreferences.From(_settings.Current);
+        OutputFolder = DownloadPreferences.Follow(OutputFolder, _preferences.OutputFolder, next.OutputFolder);
+        CommonFormat = DownloadPreferences.Follow(CommonFormat, _preferences.VideoContainer, next.VideoContainer);
+        if (!IsAudio) VideoQuality = DownloadPreferences.Follow(VideoQuality, _preferences.VideoQuality, next.VideoQuality);
+        SubtitleLanguage = DownloadPreferences.Follow(SubtitleLanguage, _preferences.Subtitles, next.Subtitles);
+        _preferences = next;
+        return Task.CompletedTask;
     }
 
     [ObservableProperty] private string _playlistUrl = string.Empty;
@@ -57,8 +75,10 @@ public partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private string _totalDurationText = "—";
     [ObservableProperty] private string _visibility = "—";
     [ObservableProperty] private string _description = string.Empty;
-    [ObservableProperty] private bool _isInspecting;
-    [ObservableProperty] private bool _hasPlaylist;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowEmptyState), nameof(ShowSkeleton))] private bool _isInspecting;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowEmptyState), nameof(ShowSkeleton))] private bool _hasPlaylist;
+    public bool ShowEmptyState => !HasPlaylist && !IsInspecting;
+    public bool ShowSkeleton => !HasPlaylist && IsInspecting;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _isDetectedTypeValid;
 
@@ -73,22 +93,31 @@ public partial class PlaylistsViewModel : ObservableObject
     [ObservableProperty] private bool _skipPrivateVideos = true;
     [ObservableProperty] private bool _skipUnavailableVideos;
 
-    [ObservableProperty] private string _commonFormat = "MP4";
-    [ObservableProperty] private string _videoQuality = "Best Quality";
-    [ObservableProperty] private string _subtitleLanguage = "English";
-    [ObservableProperty] private bool _embedSubtitles = true;
+    [ObservableProperty] private string _commonFormat;
+    [ObservableProperty] private string _videoQuality;
+    [ObservableProperty] private string _subtitleLanguage;
     [ObservableProperty] private string _namingTemplate = "%(playlist_index)02d - %(title)s [%(id)s].%(ext)s";
     [ObservableProperty] private string _outputFolder = string.Empty;
     [ObservableProperty] private bool _createSubfolder = true;
     [ObservableProperty] private string _numberingPattern = "Sequential (01, 02, 03)";
 
-    public ObservableCollection<PlaylistEntry> Entries { get; } = new();
+    public BulkObservableCollection<PlaylistEntry> Entries { get; } = new();
     public ICollectionView FilteredEntries => _filteredEntries;
 
-    public ObservableCollection<string> FormatOptions { get; } = new() { "MP4", "MKV", "WEBM" };
-    public ObservableCollection<string> VideoQualityOptions { get; } =
-        new() { "Best Quality", "2160p", "1440p", "1080p", "720p", "480p", "360p" };
-    public ObservableCollection<string> SubtitleOptions { get; } = new() { "None", "English" };
+    public IReadOnlyList<string> FormatOptions => DownloadOptions.AllContainers;
+    public IReadOnlyList<string> VideoQualityOptions => DownloadOptions.QualitiesFor(CommonFormat);
+    public IReadOnlyList<string> SubtitleOptions => DownloadOptions.SubtitleLanguages;
+    public bool IsAudio => DownloadOptions.IsAudio(CommonFormat);
+    public bool ShowSubtitles => !IsAudio;
+
+    partial void OnCommonFormatChanged(string? oldValue, string newValue)
+    {
+        if (oldValue is not null && DownloadOptions.IsAudio(oldValue) == IsAudio) return;
+        OnPropertyChanged(nameof(VideoQualityOptions));
+        OnPropertyChanged(nameof(IsAudio));
+        OnPropertyChanged(nameof(ShowSubtitles));
+        VideoQuality = IsAudio ? _preferences.AudioQuality : _preferences.VideoQuality;
+    }
     public ObservableCollection<string> NumberingOptions { get; } =
         new() { "Sequential (01, 02, 03)", "Plain (1, 2, 3)", "None" };
 
@@ -96,14 +125,11 @@ public partial class PlaylistsViewModel : ObservableObject
     public int AvailableCount => Entries.Count(e => e.Availability == PlaylistEntryAvailability.Available);
     public int UnavailableCount => Entries.Count(e => e.Availability != PlaylistEntryAvailability.Available);
     public int SelectedCount => Entries.Count(e => e.IsSelected);
-    public string EstimatedDurationText => TotalDurationText;
+    public bool HasSelection => Entries.Any(e => e.IsSelected);
 
     private void OnEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PlaylistEntry.IsSelected))
-        {
-            OnPropertyChanged(nameof(SelectedCount));
-        }
+        if (e.PropertyName == nameof(PlaylistEntry.IsSelected) && !_isChangingSelection) RaiseSelectionChanged();
     }
 
     private bool FilterEntry(object obj)
@@ -136,7 +162,7 @@ public partial class PlaylistsViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => _filteredEntries.SafeRefresh();
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Inspect()
     {
         if (string.IsNullOrWhiteSpace(PlaylistUrl))
@@ -145,29 +171,52 @@ public partial class PlaylistsViewModel : ObservableObject
             return;
         }
 
+        // Inspecting a playlist that is already open means the user wants the current version of it.
+        var refresh = HasPlaylist;
+        _inspection?.Cancel();
+        using var inspection = new CancellationTokenSource();
+        _inspection = inspection;
+        var url = PlaylistUrl.Trim();
         IsInspecting = true;
-        var version = _urlVersion;
-        StatusMessage = "Inspecting playlist…";
+        StatusMessage = refresh ? "Refreshing playlist…" : "Inspecting playlist…";
         try
         {
-            var result = await _inspector.InspectPlaylistAsync(PlaylistUrl);
-            if (version != _urlVersion) return;
+            if (!refresh && await _inspector.GetCachedPlaylistAsync(url, ct: inspection.Token) is { } saved)
+            {
+                inspection.Token.ThrowIfCancellationRequested();
+                ApplyPlaylist(saved.Playlist);
+                StatusMessage = string.Empty;
+                if (saved.IsFresh(ListingMaxAge)) return;
+                StatusMessage = "Checking for changes…";
+            }
+
+            var result = await _inspector.InspectPlaylistAsync(url, ct: inspection.Token);
+            inspection.Token.ThrowIfCancellationRequested();
             if (result.IsFailure)
             {
-                StatusMessage = result.Error ?? "Playlist inspection failed.";
+                var error = result.Error ?? "Playlist inspection failed.";
+                StatusMessage = HasPlaylist ? $"Could not refresh, so this list may be out of date. {error}" : error;
                 return;
             }
 
             ApplyPlaylist(result.Value!);
-            StatusMessage = string.Empty;
+            StatusMessage = Entries.Count == 0 ? "This playlist has no videos." : string.Empty;
+        }
+        catch (OperationCanceledException) when (inspection.IsCancellationRequested)
+        {
+            // The link changed; whatever replaced it owns the page now.
         }
         catch (Exception ex)
         {
-            if (version == _urlVersion) StatusMessage = $"Could not inspect playlist: {ex.Message}";
+            if (ReferenceEquals(_inspection, inspection)) StatusMessage = $"Could not inspect playlist: {ex.Message}";
         }
         finally
         {
-            IsInspecting = false;
+            if (ReferenceEquals(_inspection, inspection))
+            {
+                _inspection = null;
+                IsInspecting = false;
+            }
         }
     }
 
@@ -182,7 +231,7 @@ public partial class PlaylistsViewModel : ObservableObject
 
         IsDetectedTypeValid = !string.IsNullOrWhiteSpace(value) && (value.Contains("list=", StringComparison.OrdinalIgnoreCase) || value.Contains("/playlist", StringComparison.OrdinalIgnoreCase) || _inspector.DetectKind(value) == MediaSourceKind.Playlist);
         OnPropertyChanged(nameof(DetectedTypeDisplay));
-        _urlVersion++;
+        _inspection?.Cancel();
         if (HasPlaylist || IsInspecting)
         {
             HasPlaylist = false;
@@ -192,47 +241,39 @@ public partial class PlaylistsViewModel : ObservableObject
             VideoCountText = "0 videos";
             TotalDurationText = "—";
             foreach (var entry in Entries) entry.PropertyChanged -= OnEntryPropertyChanged;
-            Entries.Clear();
+            Entries.ReplaceAll(Array.Empty<PlaylistEntry>());
             RaiseCountsChanged();
             StatusMessage = "Link changed. Inspect it to load the new playlist.";
         }
     }
 
-    [RelayCommand]
-    private void Paste()
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task Paste()
     {
         var text = _system.ReadClipboardText();
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            PlaylistUrl = TextSanitizer.TruncateToSingleLine(text);
-        }
+        if (string.IsNullOrWhiteSpace(text)) return;
+        PlaylistUrl = TextSanitizer.TruncateToSingleLine(text);
+        await Inspect();
     }
 
     [RelayCommand]
-    private void SelectAll()
-    {
-        foreach (var e in Entries)
-        {
-            e.IsSelected = true;
-        }
-    }
+    private void SelectAll() => SetSelection(true);
 
     [RelayCommand]
-    private void ClearSelection()
+    private void ClearSelection() => SetSelection(false);
+
+    private void SetSelection(bool selected)
     {
-        foreach (var e in Entries)
-        {
-            e.IsSelected = false;
-        }
+        _isChangingSelection = true;
+        foreach (var entry in Entries) entry.IsSelected = selected;
+        _isChangingSelection = false;
+        RaiseSelectionChanged();
     }
 
-    [RelayCommand]
-    private void InvertSelection()
+    private void RaiseSelectionChanged()
     {
-        foreach (var e in Entries)
-        {
-            e.IsSelected = !e.IsSelected;
-        }
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
     }
 
     [RelayCommand]
@@ -278,61 +319,37 @@ public partial class PlaylistsViewModel : ObservableObject
             folder = Path.Combine(OutputFolder, FileNaming.SanitizeSegment(PlaylistTitle));
         }
 
+        var choice = new BatchChoice(CommonFormat, VideoQuality, SubtitleLanguage, folder);
         var enqueued = 0;
         foreach (var entry in selected)
         {
-            if (SkipUnavailableVideos && entry.Availability == PlaylistEntryAvailability.Unavailable)
+            if (string.IsNullOrWhiteSpace(entry.Url)
+                || (SkipUnavailableVideos && entry.Availability == PlaylistEntryAvailability.Unavailable)
+                || (SkipPrivateVideos && entry.Availability == PlaylistEntryAvailability.Private)
+                || already.Contains(entry.Url))
             {
                 continue;
             }
 
-            if (SkipPrivateVideos && entry.Availability == PlaylistEntryAvailability.Private)
-            {
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(entry.Url) && already.Contains(entry.Url))
-            {
-                continue;
-            }
-
-            var request = new DownloadRequest
-            {
-                Url = entry.Url,
-                Kind = DownloadKind.Video,
-                MaxHeight = ParseHeight(VideoQuality),
-                VideoContainer = CommonFormat.ToLowerInvariant(),
-                AudioContainer = settings.PreferredAudioContainer,
-                OutputFolder = folder,
-                FilenameTemplate = PlaylistFileNaming.Resolve(NamingTemplate, entry.Index, NumberingPattern),
-                EmbedSubtitles = EmbedSubtitles && SubtitleLanguage != "None",
-                EmbedMetadata = true,
-                SubtitleLanguages = SubtitleLanguage == "None" ? "en.*" : $"{MapLang(SubtitleLanguage)}.*",
-                CookiesFile = settings.CookiesFile,
-                Proxy = settings.Proxy,
-                SpeedLimitKbps = settings.DownloadSpeedLimitKbps,
-                KnownTitle = entry.Title
-            };
-
+            var request = DownloadOptions.CreateRequest(settings, entry.Url, entry.Title, choice,
+                PlaylistFileNaming.Resolve(NamingTemplate, entry.Index, NumberingPattern));
             _coordinator.Enqueue(request, new EnqueueInfo(entry.Title, entry.Channel, VideoQuality, CommonFormat, entry.ThumbnailUrl), start);
             enqueued++;
         }
 
-        StatusMessage = $"{enqueued} added to queue.";
-        if (enqueued > 0)
-        {
-            StatusMessage = start ? $"Started {enqueued} download(s)." : $"Added {enqueued} video(s) to queue.";
-        }
+        var skipped = selected.Count - enqueued;
+        var skippedText = skipped > 0 ? $" Skipped {skipped} already downloaded or unavailable." : string.Empty;
+        StatusMessage = enqueued == 0
+            ? $"Nothing was added.{skippedText}"
+            : $"{(start ? "Started" : "Added")} {enqueued} {(enqueued == 1 ? "download" : "downloads")}.{skippedText}";
+        if (enqueued > 0 && start) _navigation.Navigate(AppPage.Queue);
     }
 
     private void ApplyPlaylist(PlaylistMetadata m)
     {
-        foreach (var e in Entries)
-        {
-            e.PropertyChanged -= OnEntryPropertyChanged;
-        }
-
-        Entries.Clear();
+        // Refreshing must not bring back videos the user already unticked.
+        var unticked = Entries.Where(e => !e.IsSelected).Select(e => e.Url).ToHashSet(StringComparer.Ordinal);
+        foreach (var e in Entries) e.PropertyChanged -= OnEntryPropertyChanged;
 
         PlaylistThumbnailUrl = m.ThumbnailUrl ?? m.Entries.FirstOrDefault(e => !string.IsNullOrEmpty(e.ThumbnailUrl))?.ThumbnailUrl ?? string.Empty;
         PlaylistTitle = m.Title;
@@ -341,11 +358,12 @@ public partial class PlaylistsViewModel : ObservableObject
         Creator = m.Uploader ?? string.Empty;
         Visibility = string.IsNullOrWhiteSpace(m.Availability) ? "Public" : Capitalize(m.Availability!);
         Description = m.Description ?? string.Empty;
-        VideoCountText = $"{m.Entries.Count} videos";
+        VideoCountText = m.Entries.Count == 1 ? "1 video" : $"{m.Entries.Count} videos";
 
         var totalSeconds = m.Entries.Sum(e => e.DurationSeconds ?? 0);
         TotalDurationText = Formatting.Eta(totalSeconds);
 
+        var entries = new List<PlaylistEntry>(m.Entries.Count);
         var i = 0;
         foreach (var e in m.Entries)
         {
@@ -357,16 +375,15 @@ public partial class PlaylistsViewModel : ObservableObject
                 Duration = Formatting.Duration(e.DurationSeconds),
                 Channel = e.Uploader ?? m.Uploader ?? string.Empty,
                 Availability = MapAvailability(e.Availability),
-                Format = "Auto",
                 ThumbnailUrl = e.ThumbnailUrl ?? string.Empty,
-                IsSelected = true
+                IsSelected = !unticked.Contains(e.Url)
             };
             entry.Url = e.Url;
             entry.PropertyChanged += OnEntryPropertyChanged;
-            Entries.Add(entry);
+            entries.Add(entry);
         }
 
-        _filteredEntries.SafeRefresh();
+        Entries.ReplaceAll(entries);
         HasPlaylist = true;
         RaiseCountsChanged();
     }
@@ -376,7 +393,7 @@ public partial class PlaylistsViewModel : ObservableObject
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(AvailableCount));
         OnPropertyChanged(nameof(UnavailableCount));
-        OnPropertyChanged(nameof(SelectedCount));
+        RaiseSelectionChanged();
     }
 
     private static PlaylistEntryAvailability MapAvailability(string availability) => availability.ToLowerInvariant() switch
@@ -385,14 +402,6 @@ public partial class PlaylistsViewModel : ObservableObject
         "private" or "needs_auth" or "premium_only" or "subscriber_only" => PlaylistEntryAvailability.Private,
         _ => PlaylistEntryAvailability.Unavailable
     };
-
-    private static int ParseHeight(string quality)
-    {
-        var digits = new string(quality.TakeWhile(char.IsDigit).ToArray());
-        return int.TryParse(digits, out var h) ? h : 0;
-    }
-
-    private static string MapLang(string label) => label == "English" ? "en" : label;
 
     private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 }
