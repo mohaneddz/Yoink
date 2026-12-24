@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <OutputType>Exe</OutputType>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="System.Net.Http" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Yoink.Tests\TestDoubles.cs" Link="TestDoubles.cs" />
+    <Using Include="Yoink.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Yoink.Domain\Yoink.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Yoink.Application\Yoink.Application.csproj" />
+    <ProjectReference Include="..\..\src\Yoink.Infrastructure\Yoink.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Yoink.Shared\Yoink.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Yoink.Presentation\Yoink.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>

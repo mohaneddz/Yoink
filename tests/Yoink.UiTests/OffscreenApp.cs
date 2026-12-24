@@ -17,7 +17,7 @@ using Yoink.Presentation.Services;
 using Yoink.Presentation.ViewModels;
 using Yoink.Shared;
 
-namespace Yoink.Tests;
+namespace Yoink.UiTests;
 
 /// <summary>Runs the real main window with fake services on its own UI thread, without ever showing it.</summary>
 public sealed class OffscreenUiThread : IDisposable

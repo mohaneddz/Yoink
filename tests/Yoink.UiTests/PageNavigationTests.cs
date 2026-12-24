@@ -1,7 +1,7 @@
 using Yoink.Presentation.Navigation;
 using Yoink.Presentation.ViewModels;
 
-namespace Yoink.Tests;
+namespace Yoink.UiTests;
 
 public class PageNavigationTests(OffscreenUiThread ui, ITestOutputHelper output) : IClassFixture<OffscreenUiThread>
 {

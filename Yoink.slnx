@@ -8,5 +8,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Yoink.Tests/Yoink.Tests.csproj" />
+    <Project Path="tests/Yoink.UiTests/Yoink.UiTests.csproj" />
   </Folder>
 </Solution>
