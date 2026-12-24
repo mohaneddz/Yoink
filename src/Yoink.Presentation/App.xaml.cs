@@ -147,6 +147,7 @@ public partial class App : System.Windows.Application
         {
             try
             {
+                await tools.UpgradeSlowYtDlpAsync();
                 var updateInfo = await tools.CheckForUpdatesAsync();
                 if (updateInfo.UpdateAvailable)
                 {

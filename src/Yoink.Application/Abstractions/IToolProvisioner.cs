@@ -33,6 +33,9 @@ public interface IToolProvisioner
     /// <summary>Ensure both tools are present, provisioning (downloading) any that are missing.</summary>
     Task<Result<ToolPaths>> EnsureAsync(IProgress<string>? log = null, CancellationToken ct = default);
 
+    /// <summary>Replace the slow single-file yt-dlp left by older versions with the fast folder build.</summary>
+    Task UpgradeSlowYtDlpAsync(CancellationToken ct = default) => Task.CompletedTask;
+
     Task<IReadOnlyList<ToolStatus>> GetStatusAsync(CancellationToken ct = default);
 
     /// <summary>Check online releases for yt-dlp and ffmpeg updates.</summary>
