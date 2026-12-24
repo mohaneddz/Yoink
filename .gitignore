@@ -14,7 +14,7 @@ obj/
 coverage/
 
 ## Local runtime data (never commit user downloads, db, logs, tool binaries)
-tools/
+/tools/
 *.db
 *.db-shm
 *.db-wal
