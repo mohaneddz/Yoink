@@ -1,4 +1,5 @@
 using Yoink.Domain.Media;
+using Yoink.Domain.Settings;
 using Yoink.Shared;
 
 namespace Yoink.Infrastructure.Ytdlp;
@@ -59,7 +60,7 @@ internal sealed class MediaInspectionCache
                                 _entries.Remove(expired);
                             if (_entries.Count >= 32)
                                 _entries.Remove(_entries.MinBy(e => e.Value.Expires).Key);
-                            _entries[key] = (media, now.AddMinutes(Math.Clamp(cacheMinutes, 1, 10)));
+                            _entries[key] = (media, now.AddMinutes(Math.Clamp(cacheMinutes, 1, AppSettings.MaxInspectionCacheMinutes)));
                         }
                     }
                 }

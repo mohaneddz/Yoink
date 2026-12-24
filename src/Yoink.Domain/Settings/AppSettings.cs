@@ -3,6 +3,12 @@ namespace Yoink.Domain.Settings;
 /// <summary>User-configurable application settings, persisted as JSON.</summary>
 public sealed class AppSettings
 {
+    public const int CurrentVersion = 1;
+    public const int MaxInspectionCacheMinutes = 60;
+
+    /// <summary>Zero for files written before versions existed, so old defaults can be upgraded once.</summary>
+    public int Version { get; set; }
+
     // General
     public bool HidePrivateVideos { get; set; }
     public string DefaultDownloadFolder { get; set; } =
@@ -16,7 +22,7 @@ public sealed class AppSettings
     public bool SoundNotifications { get; set; }
     public int ConcurrentFragments { get; set; } = 8;
     public bool ReuseRecentInspection { get; set; } = true;
-    public int InspectionCacheMinutes { get; set; } = 2;
+    public int InspectionCacheMinutes { get; set; } = 30;
     public bool CloseToTray { get; set; } = true;
     public bool MinimizeToTray { get; set; }
     public bool StartWithWindows { get; set; }
@@ -56,4 +62,11 @@ public sealed class AppSettings
     // Advanced
     public bool DiagnosticLogging { get; set; }
     public bool VerboseOutput { get; set; }
+
+    /// <summary>Moves untouched old defaults to the current ones.</summary>
+    public void Upgrade()
+    {
+        if (Version < 1 && InspectionCacheMinutes == 2) InspectionCacheMinutes = 30;
+        Version = CurrentVersion;
+    }
 }

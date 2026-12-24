@@ -20,8 +20,10 @@ public sealed class SettingsService : ISettingsService
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink");
         Directory.CreateDirectory(dir);
         _path = Path.Combine(dir, "settings.json");
-        Current = new AppSettings();
+        Current = NewSettings();
     }
+
+    private static AppSettings NewSettings() => new() { Version = AppSettings.CurrentVersion };
 
     public AppSettings Current { get; private set; }
 
@@ -37,6 +39,7 @@ public sealed class SettingsService : ISettingsService
                 var loaded = await JsonSerializer.DeserializeAsync<AppSettings>(stream, JsonOptions, ct).ConfigureAwait(false);
                 if (loaded is not null)
                 {
+                    loaded.Upgrade();
                     Current = loaded;
                 }
             }
@@ -48,7 +51,7 @@ public sealed class SettingsService : ISettingsService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to load settings; using defaults.");
-            Current = new AppSettings();
+            Current = NewSettings();
         }
     }
 
