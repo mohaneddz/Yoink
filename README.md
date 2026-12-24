@@ -117,6 +117,7 @@ dotnet run --project src/Yoink.Presentation/Yoink.Presentation.csproj
 
 ```bat
 dotnet run --project tests/Yoink.Tests/Yoink.Tests.csproj
+dotnet run --project tests/Yoink.UiTests/Yoink.UiTests.csproj
 ```
 
 The test project uses the xUnit v3 in-process runner; run its executable directly as above.
