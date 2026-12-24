@@ -30,7 +30,7 @@ public class ContentVisibilityTests
     }
 
     [Fact]
-    public async Task Privacy_toggle_hides_and_restores_history_library_groups_and_queue_counts()
+    public Task Privacy_toggle_hides_and_restores_history_library_groups_and_queue_counts() => DispatcherThread.RunAsync(async () =>
     {
         var settings = new TestSettings();
         var store = new Store($"https://{ConfiguredDomains.First()}/video");
@@ -68,7 +68,7 @@ public class ContentVisibilityTests
         Assert.Equal(2, library.RecentDownloads.Count);
         Assert.Equal(2, queue.DoneCount);
         Assert.Equal(2, queue.FilteredJobs.Cast<QueueJob>().Count());
-    }
+    });
 
     private sealed class Store(string privateUrl) : IHistoryRepository, ILibraryRepository, ISavedChannelRepository
     {
