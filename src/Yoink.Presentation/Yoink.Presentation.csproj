@@ -45,8 +45,6 @@
     <Authors>Yoink</Authors>
     <Description>A modern desktop media downloader powered by yt-dlp and FFmpeg.</Description>
     <Version>1.2.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
     <Copyright>Copyright © 2026 Yoink</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
