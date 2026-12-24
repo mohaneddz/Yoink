@@ -107,8 +107,12 @@ public class ImageFileCacheTests
         public void Dispose()
         {
             if (!System.IO.Directory.Exists(Directory)) return;
-            foreach (var file in System.IO.Directory.GetFiles(Directory)) File.Delete(file);
-            System.IO.Directory.Delete(Directory);
+            // Windows can report a just-deleted file until antivirus releases it.
+            for (var attempt = 0; ; attempt++)
+            {
+                try { System.IO.Directory.Delete(Directory, recursive: true); return; }
+                catch (IOException) when (attempt < 20) { Thread.Sleep(25); }
+            }
         }
     }
 }
