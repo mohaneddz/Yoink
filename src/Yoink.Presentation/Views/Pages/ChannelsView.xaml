@@ -102,7 +102,7 @@
         <Grid Grid.Row="1" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="170"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0" Height="42">
                 <TextBox Text="{Binding AddChannelUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" BorderThickness="0"
@@ -112,7 +112,7 @@
                     </TextBox.InputBindings>
                 </TextBox>
             </Border>
-            <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding AddChannelCommand}" Margin="0,0,10,0">
+            <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding AddChannelCommand}" Padding="20,0">
                 <StackPanel Orientation="Horizontal">
                     <Path Data="{StaticResource IconClipboard}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
                     <TextBlock Text="ADD CHANNEL" Foreground="White" FontWeight="Bold"/>
@@ -126,7 +126,20 @@
                          Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
         </StackPanel>
 
+        <shared:EmptyStateView Grid.Row="3" IconData="{StaticResource IconUser}" Title="You are not following any channels"
+                               Subtitle="Add a channel above to review its uploads and get notified about new ones."
+                               Visibility="{Binding HasNoChannels, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
         <Grid Grid.Row="3">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasNoChannels}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280"/>
                 <ColumnDefinition Width="20"/>
@@ -163,10 +176,8 @@
                                             <Image images:CachedImage.Source="{Binding AvatarUrl}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                                         </Grid>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding SubscriberCountText}" Style="{StaticResource MetaText}" FontSize="11"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding SubscribersText}" Style="{StaticResource MetaText}" FontSize="11"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -207,10 +218,10 @@
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock Text="LAST CHECKED" Style="{StaticResource FieldLabel}" HorizontalAlignment="Right"/>
-                            <TextBlock Text="{Binding LastCheckedText}" FontSize="12" HorizontalAlignment="Right"/>
-                            <Button Style="{StaticResource ToolbarLink}" Content="REFRESH UPLOADS" Margin="0,6,0,0" HorizontalAlignment="Right"
+                            <Button Style="{StaticResource ToolbarLink}" Content="REFRESH UPLOADS" Padding="0,0,0,8" HorizontalAlignment="Right"
                                     Command="{Binding DataContext.RefreshUploadsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                            <Button Style="{StaticResource ToolbarLink}" Content="OPEN CHANNEL" Padding="0" HorizontalAlignment="Right"
+                                    Command="{Binding DataContext.OpenChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -224,23 +235,12 @@
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Shorts', Mode=OneWay}"/>
                     <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="LIVESTREAMS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Livestreams"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Livestreams', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="PLAYLISTS" Margin="0,0,20,0" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Playlists"
+                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="PLAYLISTS" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="Playlists"
                                  IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='Playlists', Mode=OneWay}"/>
-                    <RadioButton Style="{StaticResource FilterTabButton}" GroupName="ChTab" Content="ABOUT" Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="About"
-                                 IsChecked="{Binding DataContext.SelectedTab, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EnumEqualsConverter}, ConverterParameter='About', Mode=OneWay}"/>
                 </WrapPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource DividerBrush}" Margin="0,-14,0,16"/>
 
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="12"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,0,6">
-                        <Run Text="{Binding DataContext.SelectedUploadCount, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"/><Run Text=" SELECTED"/>
-                    </TextBlock>
-                    <WrapPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <Button x:Name="DownloadSelectedButton" Style="{StaticResource PrimaryButton}" Padding="14,9" FontSize="12" Margin="0,0,8,6"
                                 Click="DownloadSelectedButton_Click"
                                 IsEnabled="{Binding DataContext.HasSelectedUploads, RelativeSource={RelativeSource AncestorType=UserControl}}">
@@ -257,22 +257,38 @@
                                 <TextBlock Text="SELECT ALL UNSEEN" FontWeight="Bold"/>
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,0,6" Command="{Binding DataContext.AddSelectedToQueueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="12,9" FontSize="12" Margin="0,0,0,6" Command="{Binding DataContext.AddSelectedToQueueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                IsEnabled="{Binding DataContext.HasSelectedUploads, RelativeSource={RelativeSource AncestorType=UserControl}}">
                             <TextBlock Text="ADD TO QUEUE" FontWeight="Bold"/>
                         </Button>
-                    </WrapPanel>
-                </Grid>
+                </WrapPanel>
 
                 <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource MetaText}">
-                        <Run Text="Showing "/><Run Text="{Binding Uploads.Count, Mode=OneWay}"/><Run Text=" uploads"/>
+                        <Run Text="Showing "/><Run Text="{Binding VisibleUploadCount, Mode=OneWay}"/><Run Text=" uploads"/>
                     </TextBlock>
                     <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Padding="16,9" FontSize="12" Content="LOAD MORE" FontWeight="Bold"
+                            Visibility="{Binding CanLoadMore, Converter={StaticResource BooleanToVisibilityConverter}}"
                             Command="{Binding DataContext.LoadMoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                 </Grid>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding DataContext.UploadsView, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <Grid>
+                    <shared:SkeletonRowsView Visibility="{Binding ShowUploadsSkeleton, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <shared:EmptyStateView IconData="{StaticResource IconPlay}" Title="No uploads to show" Subtitle="{Binding UploadsMessage}"
+                                           Visibility="{Binding ShowNoUploads, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <ItemsControl ItemsSource="{Binding UploadsView}"
+                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                  VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Style="{StaticResource UploadRowItem}"
@@ -301,16 +317,16 @@
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                                             <!-- Seen / Unseen / Downloaded Badge -->
                                             <Border Visibility="{Binding Downloaded, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                    Background="{DynamicResource SurfaceSecondaryBrush}" Padding="6,2" Margin="0,0,8,0" CornerRadius="2">
+                                                    Background="{DynamicResource SurfaceSecondaryBrush}" Padding="6,2" Margin="0,0,8,0" CornerRadius="2" VerticalAlignment="Center">
                                                 <TextBlock Text="DOWNLOADED" FontSize="9" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"/>
                                             </Border>
                                             <Border Visibility="{Binding IsNew, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                    Background="{StaticResource OrangePrimaryBrush}" Padding="6,2" Margin="0,0,8,0" CornerRadius="2">
+                                                    Background="{StaticResource OrangePrimaryBrush}" Padding="6,2" Margin="0,0,8,0" CornerRadius="2" VerticalAlignment="Center">
                                                 <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="White"/>
                                             </Border>
 
                                             <!-- Media type badge -->
-                                            <Border Background="{Binding Type, Converter={StaticResource UploadTypeConverter}, ConverterParameter=bg}" Padding="8,4" Margin="0,0,10,0" CornerRadius="2">
+                                            <Border Background="{Binding Type, Converter={StaticResource UploadTypeConverter}, ConverterParameter=bg}" Padding="8,4" Margin="0,0,10,0" CornerRadius="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Type, Converter={StaticResource UploadTypeConverter}, ConverterParameter=label}" FontSize="10" FontWeight="Bold"
                                                            Foreground="{Binding Type, Converter={StaticResource UploadTypeConverter}, ConverterParameter=fg}"/>
                                             </Border>
@@ -326,54 +342,17 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </ScrollViewer>
+                </Grid>
             </DockPanel>
 
-            <!-- Channel inspector -->
+            <!-- Channel details -->
             <Border Grid.Column="4" Style="{StaticResource Card}" Padding="20" DataContext="{Binding SelectedChannel}">
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="CHANNEL INSPECTOR" Style="{StaticResource SectionTitleText}" Margin="0,0,0,16"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                        <Grid Width="48" Height="48">
-                            <Grid.Clip>
-                                <EllipseGeometry Center="24,24" RadiusX="24" RadiusY="24"/>
-                            </Grid.Clip>
-                            <Ellipse Fill="{Binding AvatarHex}"/>
-                            <Image images:CachedImage.Source="{Binding AvatarUrl}" Stretch="UniformToFill"/>
-                        </Grid>
-                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="15"/>
-                            </StackPanel>
-                            <TextBlock Text="{Binding Handle}" Style="{StaticResource MetaText}"/>
-                        </StackPanel>
-                    </StackPanel>
-                    <Button Style="{StaticResource PlainHoverButton}" Command="{Binding DataContext.OpenChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,0,0,16">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Open Channel" Foreground="{StaticResource OrangePrimaryBrush}" FontWeight="SemiBold" FontSize="12"/>
-                            <Path Data="{StaticResource IconExternalLink}" Style="{StaticResource Icon}" Width="11" Height="11" Stroke="{StaticResource OrangePrimaryBrush}" Margin="6,0,0,0"/>
-                        </StackPanel>
-                    </Button>
+                    <TextBlock Text="ABOUT" Style="{StaticResource SectionTitleText}" Margin="0,0,0,10"/>
+                    <TextBlock Text="{Binding Description, TargetNullValue='', FallbackValue=''}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16"/>
 
-                    <UniformGrid Columns="3" Margin="0,0,0,16">
-                        <StackPanel><TextBlock Text="{Binding SubscriberCountText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="SUBSCRIBERS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                        <StackPanel><TextBlock Text="{Binding VideoCountText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="VIDEOS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                        <StackPanel><TextBlock Text="{Binding ShortCountText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="SHORTS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                    </UniformGrid>
-                    <UniformGrid Columns="3" Margin="0,0,0,16">
-                        <StackPanel><TextBlock Text="{Binding LiveCountText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="LIVE STREAMS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                        <StackPanel><TextBlock Text="{Binding PlaylistCountText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="PLAYLISTS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                        <StackPanel><TextBlock Text="{Binding TotalViewsText}" FontWeight="Bold" FontSize="16"/><TextBlock Text="TOTAL VIEWS" Style="{StaticResource FieldLabel}" FontSize="9"/></StackPanel>
-                    </UniformGrid>
-
-                    <TextBlock Text="DESCRIPTION" Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16"/>
-
-                    <TextBlock Text="CHANNEL INFO" Style="{StaticResource SectionTitleText}" FontSize="12" Margin="0,0,0,10"/>
-                    <Grid Margin="0,0,0,8"><TextBlock Text="Joined" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding JoinedText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
-                    <Grid Margin="0,0,0,8"><TextBlock Text="Country" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding CountryText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
-                    <Grid Margin="0,0,0,8"><TextBlock Text="Language" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding LanguageText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
+                    <TextBlock Text="UPLOAD CHECKS" Style="{StaticResource SectionTitleText}" FontSize="12" Margin="0,0,0,10"/>
                     <Grid Margin="0,0,0,8"><TextBlock Text="Last Checked" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding LastCheckedText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
                     <Grid Margin="0,0,0,8"><TextBlock Text="Next Check" Style="{StaticResource MetaText}" HorizontalAlignment="Left"/><TextBlock Text="{Binding NextCheckText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
                     <Grid Margin="0,0,0,16">

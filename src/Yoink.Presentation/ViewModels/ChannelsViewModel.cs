@@ -26,9 +26,12 @@ public partial class ChannelsViewModel : ObservableObject
     private readonly ISystemAccess _system;
     private readonly INavigationService _navigation;
     private readonly ILibraryRepository _library;
-    private readonly Dictionary<(string Url, int Limit, string Proxy, string Cookies),
-        (Result<PlaylistMetadata>[] Results, DateTimeOffset Expires)> _uploadCache = new();
-    private int _uploadsLoadVersion;
+    /// <summary>Uploads fetched per tab at a time. The watcher uses the same number so its checks fill the cache for this page.</summary>
+    internal const int PageSize = 50;
+
+    private static readonly TimeSpan ListingMaxAge = TimeSpan.FromMinutes(5);
+    private CancellationTokenSource? _uploadsLoad;
+    private SavedChannel? _uploadsChannel;
 
     public ChannelsViewModel(
         ISavedChannelRepository repository,
@@ -48,19 +51,30 @@ public partial class ChannelsViewModel : ObservableObject
         _library = library;
         _uploadsView = CollectionViewSource.GetDefaultView(Uploads);
         _uploadsView.Filter = FilterUpload;
+        Channels.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoChannels));
         _ = LoadAsync();
     }
 
     [ObservableProperty] private string _addChannelUrl = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
-    [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private bool _isLoadingChannels;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNoChannels))] private bool _isLoadingChannels = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy))] private bool _isAddingChannel;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(ShowUploadsSkeleton), nameof(ShowNoUploads))]
+    private bool _isLoadingUploads;
+    [ObservableProperty] private string _uploadsMessage = string.Empty;
+    [ObservableProperty] private bool _canLoadMore;
+
+    public bool IsBusy => IsAddingChannel || IsLoadingUploads;
+    public bool HasNoChannels => !IsLoadingChannels && Channels.Count == 0;
+    public int VisibleUploadCount => (_uploadsView as CollectionView)?.Count ?? Uploads.Count;
+    public bool ShowUploadsSkeleton => IsLoadingUploads && VisibleUploadCount == 0;
+    public bool ShowNoUploads => !IsLoadingUploads && VisibleUploadCount == 0;
 
     private readonly ICollectionView _uploadsView;
-    private int _uploadLimit = 50;
+    private int _uploadLimit = PageSize;
 
     public ObservableCollection<SavedChannel> Channels { get; } = new();
-    public ObservableCollection<ChannelUpload> Uploads { get; } = new();
+    public BulkObservableCollection<ChannelUpload> Uploads { get; } = new();
     public ICollectionView UploadsView => _uploadsView;
 
     [ObservableProperty] private SavedChannel? _selectedChannel;
@@ -82,7 +96,19 @@ public partial class ChannelsViewModel : ObservableObject
     [RelayCommand]
     private void SelectTab(string tab) => SelectedTab = tab;
 
-    partial void OnSelectedTabChanged(string value) => _uploadsView.SafeRefresh();
+    partial void OnSelectedTabChanged(string value)
+    {
+        _uploadsView.SafeRefresh();
+        RaiseUploadsChanged();
+    }
+
+    private void RaiseUploadsChanged()
+    {
+        OnPropertyChanged(nameof(VisibleUploadCount));
+        OnPropertyChanged(nameof(ShowUploadsSkeleton));
+        OnPropertyChanged(nameof(ShowNoUploads));
+        RaiseSelectionChanged();
+    }
 
     private bool FilterUpload(object obj)
     {
@@ -104,10 +130,10 @@ public partial class ChannelsViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadMore()
     {
-        if (IsBusy) return;
+        if (IsLoadingUploads) return;
         if (SelectedChannel is not null)
         {
-            _uploadLimit += 50;
+            _uploadLimit += PageSize;
             await LoadUploadsAsync(SelectedChannel);
         }
     }
@@ -157,7 +183,7 @@ public partial class ChannelsViewModel : ObservableObject
     [RelayCommand]
     private async Task AddChannel()
     {
-        if (IsBusy) return;
+        if (IsAddingChannel) return;
         var raw = TextSanitizer.TruncateToSingleLine(AddChannelUrl);
         if (string.IsNullOrWhiteSpace(raw))
         {
@@ -175,19 +201,20 @@ public partial class ChannelsViewModel : ObservableObject
             return;
         }
 
-        IsBusy = true;
+        IsAddingChannel = true;
         StatusMessage = "Fetching channel…";
+        SavedChannel channel;
         try
         {
             // Try videos tab first for yt-dlp flat-playlist metadata, fallback to base and raw url
-            var result = await _inspector.InspectPlaylistAsync($"{baseCandidate}/videos", limit: 30);
-            if (result.IsFailure)
+            var result = await _inspector.InspectPlaylistAsync($"{baseCandidate}/videos", limit: PageSize);
+            if (HasNoListing(result))
             {
-                result = await _inspector.InspectPlaylistAsync(baseCandidate, limit: 30);
+                result = await _inspector.InspectPlaylistAsync(baseCandidate, limit: PageSize);
             }
-            if (result.IsFailure)
+            if (HasNoListing(result))
             {
-                result = await _inspector.InspectPlaylistAsync(url, limit: 30);
+                result = await _inspector.InspectPlaylistAsync(url, limit: PageSize);
             }
 
             if (result.IsFailure)
@@ -215,17 +242,26 @@ public partial class ChannelsViewModel : ObservableObject
             };
             await _repository.AddAsync(entry);
 
-            var channel = Map(entry);
+            channel = Map(entry);
             Channels.Add(channel);
             AddChannelUrl = string.Empty;
             StatusMessage = $"Added {channel.Name}.";
-            await SelectChannel(channel);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not add channel.", ex);
+            StatusMessage = $"Could not add this channel: {ex.Message}";
+            return;
         }
         finally
         {
-            IsBusy = false;
+            IsAddingChannel = false;
         }
+
+        await SelectChannel(channel);
     }
+
+    private static bool HasNoListing(Result<PlaylistMetadata> result) => result.IsFailure || result.Value!.Entries.Count == 0;
 
     private static readonly (string Suffix, ChannelUploadType Type)[] ChannelTabs =
     {
@@ -241,114 +277,140 @@ public partial class ChannelsViewModel : ObservableObject
         if (SelectedChannel is not null) await LoadUploadsAsync(SelectedChannel, forceRefresh: true);
     }
 
+    /// <summary>
+    /// Shows saved listings right away, then refreshes only the tabs that are old or missing. Each tab
+    /// appears as soon as it arrives instead of waiting for the slowest one.
+    /// </summary>
     private async Task LoadUploadsAsync(SavedChannel channel, bool forceRefresh = false)
     {
-        var version = ++_uploadsLoadVersion;
-        Uploads.Clear();
-        if (string.IsNullOrWhiteSpace(channel.ChannelUrl))
+        _uploadsLoad?.Cancel();
+        using var load = new CancellationTokenSource();
+        _uploadsLoad = load;
+        if (!ReferenceEquals(_uploadsChannel, channel))
         {
-            return;
+            _uploadsChannel = channel;
+            _uploadLimit = PageSize;
+            CanLoadMore = false;
+            Uploads.ReplaceAll(Array.Empty<ChannelUpload>());
         }
 
-        IsBusy = true;
-        StatusMessage = "Loading uploads…";
+        UploadsMessage = string.Empty;
+        IsLoadingUploads = true;
+        RaiseUploadsChanged();
         try
         {
-            var libraryEntries = await _library.GetAllAsync();
-            var downloadedUrls = libraryEntries.Select(l => l.SourceUrl).Where(u => !string.IsNullOrEmpty(u)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var baseUrl = StripTabSuffix(channel.ChannelUrl);
-            var limit = _uploadLimit;
-            var key = (baseUrl, limit, _settings.Current.Proxy, _settings.Current.CookiesFile);
-            Result<PlaylistMetadata>[] tabResults;
-            if (!forceRefresh && _uploadCache.TryGetValue(key, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
+            if (string.IsNullOrWhiteSpace(channel.ChannelUrl))
             {
-                tabResults = cached.Results;
-            }
-            else
-            {
-                _uploadCache.Remove(key);
-                tabResults = await Task.WhenAll(ChannelTabs.Select(tab =>
-                    _inspector.InspectPlaylistAsync($"{baseUrl}/{tab.Suffix}", limit: limit)));
-                if (tabResults.Any(result => result.IsSuccess))
-                {
-                    if (_uploadCache.Count >= 8) _uploadCache.Remove(_uploadCache.MinBy(entry => entry.Value.Expires).Key);
-                    _uploadCache[key] = (tabResults, DateTimeOffset.UtcNow.Add(
-                        tabResults.All(result => result.IsSuccess) ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(30)));
-                }
-            }
-            if (version != _uploadsLoadVersion) return;
-
-            var anySucceeded = false;
-            var merged = new List<ChannelUpload>();
-            for (var i = 0; i < ChannelTabs.Length; i++)
-            {
-                var (_, type) = ChannelTabs[i];
-                var result = tabResults[i];
-                if (result.IsFailure)
-                {
-                    continue;
-                }
-
-                anySucceeded = true;
-                foreach (var e in result.Value!.Entries)
-                {
-                    var isDownloaded = !string.IsNullOrEmpty(e.Url) && downloadedUrls.Contains(e.Url);
-                    var upload = new ChannelUpload
-                    {
-                        Title = e.Title,
-                        ThumbnailUrl = e.ThumbnailUrl ?? string.Empty,
-                        DateText = Formatting.RelativeDate(e.UploadDate),
-                        DurationText = Formatting.Duration(e.DurationSeconds),
-                        ViewsText = e.ViewCount is { } v ? $"{Formatting.Count(v)} views" : string.Empty,
-                        Type = type,
-                        UploadDate = e.UploadDate,
-                        Downloaded = isDownloaded,
-                        IsSeen = isDownloaded
-                    };
-                    upload.Url = e.Url;
-                    upload.PropertyChanged += (_, args) =>
-                    {
-                        if (args.PropertyName == nameof(ChannelUpload.IsSelected))
-                        {
-                            RaiseSelectionChanged();
-                        }
-                    };
-                    merged.Add(upload);
-                }
-            }
-
-            if (!anySucceeded)
-            {
-                StatusMessage = "Could not load uploads.";
+                UploadsMessage = "This channel has no link to load uploads from.";
                 return;
             }
 
-            foreach (var upload in merged.OrderByDescending(u => u.UploadDate ?? DateOnly.MinValue))
+            var downloaded = (await _library.GetAllAsync(load.Token)).Select(entry => entry.SourceUrl)
+                .Where(url => !string.IsNullOrEmpty(url)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var baseUrl = StripTabSuffix(channel.ChannelUrl);
+            var limit = _uploadLimit;
+            var urls = ChannelTabs.Select(tab => $"{baseUrl}/{tab.Suffix}").ToArray();
+
+            var saved = await Task.WhenAll(urls.Select(url => _inspector.GetCachedPlaylistAsync(url, limit, load.Token)));
+            load.Token.ThrowIfCancellationRequested();
+            var tabs = saved.Select(listing => listing?.Playlist).ToArray();
+            if (tabs.Any(tab => tab is not null)) ShowUploads(tabs, downloaded, limit);
+
+            var pending = Enumerable.Range(0, urls.Length)
+                .Where(i => forceRefresh || saved[i] is null || !saved[i]!.IsFresh(ListingMaxAge))
+                .Select(async i => (Index: i, Result: await _inspector.InspectPlaylistAsync(urls[i], limit, load.Token)))
+                .ToList();
+            string? error = null;
+            while (pending.Count > 0)
             {
-                Uploads.Add(upload);
+                var finished = await Task.WhenAny(pending);
+                pending.Remove(finished);
+                var (index, result) = await finished;
+                load.Token.ThrowIfCancellationRequested();
+                if (result.IsFailure)
+                {
+                    error ??= result.Error ?? "The source did not respond.";
+                    continue;
+                }
+
+                tabs[index] = result.Value;
+                ShowUploads(tabs, downloaded, limit);
+                if (ChannelTabs[index].Type == ChannelUploadType.Video) await SaveCheckAsync(channel, result.Value!);
             }
 
-            UpdateTabCounts(channel, merged);
-
-            StatusMessage = string.Empty;
-            RaiseSelectionChanged();
+            if (error is null) return;
+            if (tabs.All(tab => tab is null)) UploadsMessage = $"Could not load uploads. {error}";
+            else StatusMessage = "Some uploads could not be refreshed, so this list may be out of date.";
+        }
+        catch (OperationCanceledException) when (load.IsCancellationRequested)
+        {
+            // Another channel was selected; its own load owns the list now.
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not load channel uploads.", ex);
+            if (ReferenceEquals(_uploadsLoad, load)) UploadsMessage = $"Could not load uploads. {ex.Message}";
         }
         finally
         {
-            if (version == _uploadsLoadVersion) IsBusy = false;
+            if (ReferenceEquals(_uploadsLoad, load))
+            {
+                _uploadsLoad = null;
+                IsLoadingUploads = false;
+                if (UploadsMessage.Length == 0) UploadsMessage = "Nothing here yet. Try another tab or refresh the uploads.";
+                RaiseUploadsChanged();
+            }
         }
     }
 
-    private static void UpdateTabCounts(SavedChannel channel, IReadOnlyCollection<ChannelUpload> uploads)
+    private void ShowUploads(IReadOnlyList<PlaylistMetadata?> tabs, HashSet<string> downloaded, int limit)
     {
-        channel.VideoCountText = FormatTabCount(uploads.Count(u => u.Type == ChannelUploadType.Video));
-        channel.ShortCountText = FormatTabCount(uploads.Count(u => u.Type == ChannelUploadType.Short));
-        channel.LiveCountText = FormatTabCount(uploads.Count(u => u.Type == ChannelUploadType.Live));
-        channel.PlaylistCountText = FormatTabCount(uploads.Count(u => u.Type == ChannelUploadType.Playlist));
+        // Rows already on screen are reused so selections and seen marks survive a refresh.
+        var shown = Uploads.GroupBy(upload => (upload.Type, upload.Url)).ToDictionary(group => group.Key, group => group.First());
+        var merged = new List<ChannelUpload>();
+        for (var i = 0; i < tabs.Count; i++)
+        {
+            foreach (var entry in tabs[i]?.Entries ?? Array.Empty<Yoink.Domain.Media.PlaylistEntry>())
+            {
+                var type = ChannelTabs[i].Type;
+                if (!shown.TryGetValue((type, entry.Url), out var upload))
+                {
+                    upload = new ChannelUpload { Type = type, Url = entry.Url };
+                    upload.PropertyChanged += (_, args) =>
+                    {
+                        if (args.PropertyName == nameof(ChannelUpload.IsSelected)) RaiseSelectionChanged();
+                    };
+                }
+
+                upload.Title = entry.Title;
+                upload.ThumbnailUrl = entry.ThumbnailUrl ?? string.Empty;
+                upload.UploadDate = entry.UploadDate;
+                upload.DateText = Formatting.RelativeDate(entry.UploadDate);
+                upload.DurationText = Formatting.Duration(entry.DurationSeconds);
+                upload.ViewsText = entry.ViewCount is { } views ? $"{Formatting.Count(views)} views" : string.Empty;
+                upload.Downloaded |= downloaded.Contains(entry.Url);
+                upload.IsSeen |= upload.Downloaded;
+                merged.Add(upload);
+            }
+        }
+
+        Uploads.ReplaceAll(merged.OrderByDescending(upload => upload.UploadDate ?? DateOnly.MinValue).ToList());
+        CanLoadMore = tabs.Any(tab => tab?.Entries.Count >= limit);
+        RaiseUploadsChanged();
     }
 
-    private static string FormatTabCount(int count) => count > 0 ? count.ToString() : "—";
+    private async Task SaveCheckAsync(SavedChannel channel, PlaylistMetadata uploads)
+    {
+        channel.LastCheckedAtRaw = DateTimeOffset.Now;
+        channel.LastCheckedText = Formatting.ShortDate(channel.LastCheckedAtRaw);
+        ApplyCheckFrequency(channel);
+        var entry = (await _repository.GetAllAsync()).FirstOrDefault(item => item.Id == channel.EntryId);
+        if (entry is null) return;
+        entry.LastCheckedAt = channel.LastCheckedAtRaw;
+        // These uploads are on screen now, so the watcher should not announce them as new.
+        entry.RecentUploadIdsJson = ChannelUploadTracker.Compare(entry.RecentUploadIdsJson, uploads.Entries).Snapshot;
+        await _repository.UpdateAsync(entry);
+    }
 
     private static string StripTabSuffix(string channelUrl)
     {
@@ -568,18 +630,27 @@ public partial class ChannelsViewModel : ObservableObject
     [RelayCommand]
     private async Task UnfollowChannel()
     {
-        if (SelectedChannel is null)
+        if (SelectedChannel is not { } channel)
         {
             return;
         }
 
-        if (SelectedChannel.EntryId > 0)
+        try
         {
-            await _repository.DeleteAsync(SelectedChannel.EntryId);
+            if (channel.EntryId > 0) await _repository.DeleteAsync(channel.EntryId);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not unfollow {channel.Name}: {ex.Message}";
+            return;
         }
 
-        Channels.Remove(SelectedChannel);
-        Uploads.Clear();
+        _uploadsLoad?.Cancel();
+        Channels.Remove(channel);
+        Uploads.ReplaceAll(Array.Empty<ChannelUpload>());
+        CanLoadMore = false;
+        RaiseUploadsChanged();
+        StatusMessage = $"Unfollowed {channel.Name}.";
         SelectedChannel = Channels.FirstOrDefault();
         if (SelectedChannel is not null)
         {
@@ -649,15 +720,7 @@ public partial class ChannelsViewModel : ObservableObject
             AvatarUrl = e.AvatarUrl,
             Verified = e.Verified,
             SubscriberCountText = e.SubscriberCount > 0 ? Formatting.Count(e.SubscriberCount) : "—",
-            VideoCountText = e.VideoCount > 0 ? e.VideoCount.ToString() : "—",
-            ShortCountText = "—",
-            LiveCountText = "—",
-            PlaylistCountText = "—",
-            TotalViewsText = "—",
             Description = e.Description,
-            CountryText = string.IsNullOrWhiteSpace(e.Country) ? "—" : e.Country,
-            LanguageText = "—",
-            JoinedText = "—",
             LastCheckedAtRaw = e.LastCheckedAt,
             LastCheckedText = Formatting.ShortDate(e.LastCheckedAt),
             CheckFrequencyHours = e.CheckFrequencyHours <= 0 ? 6 : e.CheckFrequencyHours

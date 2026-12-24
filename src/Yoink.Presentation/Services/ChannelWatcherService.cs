@@ -84,7 +84,7 @@ public sealed class ChannelWatcherService
             var newCount = 0;
             try
             {
-                var result = await _inspector.InspectPlaylistAsync(UploadsUrl(channel.ChannelUrl), limit: 30).ConfigureAwait(false);
+                var result = await _inspector.InspectPlaylistAsync(UploadsUrl(channel.ChannelUrl), limit: ViewModels.ChannelsViewModel.PageSize).ConfigureAwait(false);
                 if (result.IsFailure)
                 {
                     AppLog.Error($"Failed to check channel '{channel.Name}': {result.Error}");
