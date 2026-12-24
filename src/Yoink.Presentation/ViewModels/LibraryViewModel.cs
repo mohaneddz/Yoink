@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Yoink.Application.Abstractions;
 using Yoink.Domain.Entities;
+using Yoink.Presentation.Extensions;
+using Yoink.Presentation.Navigation;
 using Yoink.Presentation.Services;
 using Yoink.Presentation.ViewModels.Models;
 using Yoink.Shared;
@@ -11,8 +13,10 @@ using Yoink.Shared;
 namespace Yoink.Presentation.ViewModels;
 
 /// <summary>Backs the Library page: browse, search, and manage downloaded media from the store.</summary>
-public partial class LibraryViewModel : ObservableObject
+public partial class LibraryViewModel : ObservableObject, IRefreshablePage
 {
+    private const int GridPageSize = 60;
+
     private readonly ILibraryRepository _repository;
     private readonly ISavedChannelRepository _channels;
     private readonly ISystemAccess _system;
@@ -20,6 +24,8 @@ public partial class LibraryViewModel : ObservableObject
     private readonly ISettingsService _settings;
     private readonly List<LibraryItem> _all = new();
     private int _loadVersion;
+    private (int Library, int Channels) _loadedData = (-1, -1);
+    private int _gridLimit = GridPageSize;
 
     public LibraryViewModel(
         ILibraryRepository repository,
@@ -44,9 +50,15 @@ public partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _emptyMessage = "Downloaded media will appear here.";
 
-    public ObservableCollection<LibraryItem> RecentDownloads { get; } = new();
-    public ObservableCollection<LibraryGroupSummary> Playlists { get; } = new();
-    public ObservableCollection<LibraryGroupSummary> Channels { get; } = new();
+    public BulkObservableCollection<LibraryItem> RecentDownloads { get; } = new();
+
+    /// <summary>The part of <see cref="RecentDownloads"/> shown as cards. Cards are costly to lay out, so they come in pages.</summary>
+    public BulkObservableCollection<LibraryItem> GridItems { get; } = new();
+    public BulkObservableCollection<LibraryGroupSummary> Playlists { get; } = new();
+    public BulkObservableCollection<LibraryGroupSummary> Channels { get; } = new();
+
+    public int HiddenGridItemCount => RecentDownloads.Count - GridItems.Count;
+    public bool HasMoreGridItems => HiddenGridItemCount > 0;
     public ObservableCollection<string> SortOptions { get; } = new()
     {
         "Date Downloaded (Newest)", "Date Downloaded (Oldest)", "Title (A–Z)", "Title (Z–A)", "File Size (Largest)"
@@ -58,9 +70,15 @@ public partial class LibraryViewModel : ObservableObject
     partial void OnSelectedItemChanged(LibraryItem? value) =>
         SelectedTagsText = value is null ? string.Empty : string.Join(", ", value.Tags);
 
-    partial void OnSearchTextChanged(string value) => ApplyView();
-    partial void OnSortByChanged(string value) => ApplyView();
-    partial void OnSelectedFilterChanged(LibraryMediaFilter value) => ApplyView();
+    partial void OnSearchTextChanged(string value) => ApplyViewFromTop();
+    partial void OnSortByChanged(string value) => ApplyViewFromTop();
+    partial void OnSelectedFilterChanged(LibraryMediaFilter value) => ApplyViewFromTop();
+
+    private void ApplyViewFromTop()
+    {
+        _gridLimit = GridPageSize;
+        ApplyView();
+    }
 
     [RelayCommand] private void SelectMediaFilter(LibraryMediaFilter filter) => SelectedFilter = filter;
     [RelayCommand] private void SetViewMode(LibraryViewMode mode) => ViewMode = mode;
@@ -82,28 +100,53 @@ public partial class LibraryViewModel : ObservableObject
     [RelayCommand] private void ClearSearch() => SearchText = string.Empty;
     [RelayCommand] private async Task Refresh() => await LoadAsync();
 
+    [RelayCommand]
+    private void ShowMore()
+    {
+        _gridLimit += GridPageSize;
+        UpdateGridItems();
+    }
+
+    public Task RefreshIfChangedAsync()
+    {
+        if (_loadedData != (_repository.Version, _channels.Version)) return LoadAsync();
+        // Files can be moved or deleted outside the app without the database changing.
+        return RefreshMissingFilesAsync(_all.ToArray(), _loadVersion);
+    }
+
     public async Task LoadAsync()
     {
         var version = ++_loadVersion;
-        IsLoading = true;
-        StatusMessage = "Scanning library…";
+        var loading = (_repository.Version, _channels.Version);
+        _loadedData = loading;
+        IsLoading = _all.Count == 0;
         try
         {
             var entries = await _repository.GetAllAsync();
             if (version != _loadVersion) return;
             var mapped = await Task.Run(() => entries.Select(Map).ToList());
             if (version != _loadVersion) return;
+            var previous = _all.Where(item => item.IsSelected || item.IsMissing).ToDictionary(item => item.EntryId);
+            foreach (var item in mapped)
+            {
+                if (!previous.TryGetValue(item.EntryId, out var old)) continue;
+                item.IsSelected = old.IsSelected;
+                item.IsMissing = old.IsMissing;
+            }
+            var selectedId = SelectedItem?.EntryId;
             _all.Clear();
             _all.AddRange(mapped);
+            if (selectedId is not null) SelectedItem = _all.FirstOrDefault(item => item.EntryId == selectedId);
             ApplyView();
             _ = RefreshMissingFilesAsync(mapped, version);
             await BuildGroupsAsync();
             if (version != _loadVersion) return;
-            StatusMessage = $"Library ready · {_all.Count} item{(_all.Count == 1 ? "" : "s")}.";
+            StatusMessage = string.Empty;
         }
         catch (Exception ex)
         {
             if (version != _loadVersion) return;
+            _loadedData = (-1, -1);
             StatusMessage = $"Could not load library: {ex.Message}";
             EmptyMessage = "Could not load the library. Use Rescan library to try again.";
         }
@@ -113,9 +156,9 @@ public partial class LibraryViewModel : ObservableObject
     private async Task RefreshMissingFilesAsync(IReadOnlyList<LibraryItem> items, int version)
     {
         // Disk and network paths can stall. Check them after the library is visible.
-        var missing = await Task.Run(() => items.Where(item => !File.Exists(item.FilePath)).ToArray());
+        var missing = await Task.Run(() => items.Where(item => !File.Exists(item.FilePath)).ToHashSet());
         if (version != _loadVersion) return;
-        foreach (var item in missing) item.IsMissing = true;
+        foreach (var item in items) item.IsMissing = missing.Contains(item);
     }
 
     private bool IsVisible(LibraryItem item) => !_settings.Current.HidePrivateVideos
@@ -123,6 +166,7 @@ public partial class LibraryViewModel : ObservableObject
 
     private void ApplyView()
     {
+        var selected = SelectedItem;
         IEnumerable<LibraryItem> query = _all.Where(IsVisible).Where(i => MatchesFilter(i.Kind, SelectedFilter));
 
         if (!string.IsNullOrWhiteSpace(SearchText))
@@ -143,32 +187,34 @@ public partial class LibraryViewModel : ObservableObject
             _ => query.OrderByDescending(i => i.DownloadedAt)
         };
 
-        RecentDownloads.Clear();
-        foreach (var i in query)
-        {
-            RecentDownloads.Add(i);
-        }
-
-        if (SelectedItem is null || !RecentDownloads.Contains(SelectedItem))
-        {
-            SelectedItem = RecentDownloads.FirstOrDefault();
-        }
+        RecentDownloads.ReplaceAll(query.ToList());
+        UpdateGridItems();
+        SelectedItem = selected is not null && RecentDownloads.Contains(selected) ? selected : RecentDownloads.FirstOrDefault();
         EmptyMessage = _all.Count == 0
             ? "Downloaded media will appear here once a download completes."
             : "No media matches these filters. Try another type or clear the search.";
     }
 
+    private void UpdateGridItems()
+    {
+        GridItems.ReplaceAll(RecentDownloads.Take(_gridLimit).ToList());
+        OnPropertyChanged(nameof(HiddenGridItemCount));
+        OnPropertyChanged(nameof(HasMoreGridItems));
+    }
+
     private async Task BuildGroupsAsync()
     {
         var savedChannels = await _channels.GetAllAsync();
-        var channelMap = savedChannels.ToDictionary(c => c.Name, c => c.AvatarUrl, StringComparer.OrdinalIgnoreCase);
+        // Two followed channels can share a name.
+        var channelMap = savedChannels.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().AvatarUrl, StringComparer.OrdinalIgnoreCase);
 
-        Channels.Clear();
+        var channels = new List<LibraryGroupSummary>();
         foreach (var group in _all.Where(IsVisible).Where(i => !string.IsNullOrWhiteSpace(i.Channel))
                      .GroupBy(i => i.Channel).OrderByDescending(g => g.Count()))
         {
             channelMap.TryGetValue(group.Key, out var avatarUrl);
-            Channels.Add(new LibraryGroupSummary
+            channels.Add(new LibraryGroupSummary
             {
                 Name = group.Key,
                 ItemCountText = $"{group.Count()} item{(group.Count() == 1 ? "" : "s")}",
@@ -178,6 +224,8 @@ public partial class LibraryViewModel : ObservableObject
             });
         }
 
+        Channels.ReplaceAll(channels);
+
         foreach (var item in _all)
         {
             if (channelMap.TryGetValue(item.Channel, out var av) && !string.IsNullOrWhiteSpace(av))
@@ -186,13 +234,13 @@ public partial class LibraryViewModel : ObservableObject
             }
         }
 
-        Playlists.Clear();
+        var folders = new List<LibraryGroupSummary>();
         foreach (var group in _all.Where(IsVisible).Where(i => !string.IsNullOrWhiteSpace(i.FilePath))
                      .GroupBy(i => Path.GetFileName(Path.GetDirectoryName(i.FilePath) ?? string.Empty))
                      .Where(g => !string.IsNullOrWhiteSpace(g.Key))
                      .OrderByDescending(g => g.Count()))
         {
-            Playlists.Add(new LibraryGroupSummary
+            folders.Add(new LibraryGroupSummary
             {
                 Name = group.Key,
                 ItemCountText = $"{group.Count()} item{(group.Count() == 1 ? "" : "s")}",
@@ -200,6 +248,7 @@ public partial class LibraryViewModel : ObservableObject
                 IconKey = "IconFolder"
             });
         }
+        Playlists.ReplaceAll(folders);
     }
 
     private static bool MatchesFilter(DownloadKind kind, LibraryMediaFilter filter) => filter switch

@@ -185,11 +185,10 @@
                         <Button Style="{StaticResource SecondaryButton}" Content="REMOVE CHECKED RECORDS" Command="{Binding RemoveSelectedRecordsCommand}" Padding="10,7" Margin="0,0,12,0"/>
                         <Button Style="{StaticResource SecondaryButton}" Content="RESCAN LIBRARY" Command="{Binding RefreshCommand}" Padding="10,7"/>
                     </StackPanel>
-                    <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,10" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource MetaText}" Margin="0,0,0,12"/>
 
                     <!-- Grid View (Card tiles) -->
-                    <ItemsControl ItemsSource="{Binding RecentDownloads}" Margin="0,0,0,24"
+                    <ItemsControl ItemsSource="{Binding GridItems}" Margin="0,0,0,24"
                                   Visibility="{Binding ViewMode, Converter={StaticResource EnumEqualsToVisibility}, ConverterParameter=Grid}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -230,6 +229,13 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <StackPanel Visibility="{Binding ViewMode, Converter={StaticResource EnumEqualsToVisibility}, ConverterParameter=Grid}">
+                        <Button Style="{StaticResource SecondaryButton}" Command="{Binding ShowMoreCommand}" Padding="16,9" Margin="0,0,0,24"
+                                HorizontalAlignment="Center" Visibility="{Binding HasMoreGridItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock FontWeight="Bold"><Run Text="SHOW MORE ("/><Run Text="{Binding HiddenGridItemCount, Mode=OneWay}"/><Run Text=" LEFT)"/></TextBlock>
+                        </Button>
+                    </StackPanel>
 
                     <!-- List View (DataGrid rows) -->
                     <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,24"
