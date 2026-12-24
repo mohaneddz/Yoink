@@ -84,8 +84,7 @@ public partial class ChannelsViewModel : ObservableObject
     public bool HasSelectedUploads => Uploads.Any(u => u.IsSelected);
 
     /// <summary>Preset defaults used to seed the "Download selected" dialog.</summary>
-    public string PresetFormatText => _settings.Current.PreferredVideoContainer.ToUpperInvariant();
-    public string PresetFolderText => _settings.Current.DefaultDownloadFolder;
+    public DownloadPreferences Preferences => DownloadPreferences.From(_settings.Current);
 
     private void RaiseSelectionChanged()
     {
@@ -447,7 +446,7 @@ public partial class ChannelsViewModel : ObservableObject
     /// Queues every selected upload and starts them immediately in the current preset. Invoked by the
     /// Channels page after the user confirms the "Download selected" dialog.
     /// </summary>
-    public void DownloadSelected(BatchDownloadOptions options)
+    public void DownloadSelected(BatchChoice choice)
     {
         var selected = Uploads.Where(u => u.IsSelected).ToList();
         if (selected.Count == 0)
@@ -457,7 +456,7 @@ public partial class ChannelsViewModel : ObservableObject
 
         foreach (var upload in selected)
         {
-            Enqueue(upload, start: true, options);
+            Enqueue(upload, start: true, choice);
         }
 
         StatusMessage = $"Downloading {selected.Count} {(selected.Count == 1 ? "video" : "videos")}…";
@@ -498,94 +497,19 @@ public partial class ChannelsViewModel : ObservableObject
         _navigation.Navigate(AppPage.Queue);
     }
 
-    private void Enqueue(ChannelUpload upload, bool start, BatchDownloadOptions? options = null)
+    private void Enqueue(ChannelUpload upload, bool start, BatchChoice? choice = null)
     {
         if (string.IsNullOrWhiteSpace(upload.Url))
         {
             return;
         }
 
-        var settings = _settings.Current;
-        var isAudio = options?.IsAudio == true;
-        var outputFolder = string.IsNullOrWhiteSpace(options?.OutputFolder) ? settings.DefaultDownloadFolder : options.OutputFolder;
-
-        DownloadRequest request;
-        string container;
-        if (isAudio)
-        {
-            container = string.IsNullOrWhiteSpace(options?.Container) ? settings.PreferredAudioContainer : options!.Container;
-            request = new DownloadRequest
-            {
-                Url = upload.Url,
-                Kind = DownloadKind.Audio,
-                AudioContainer = container.ToLowerInvariant(),
-                AudioQuality = MapAudioQuality(options?.Quality),
-                OutputFolder = outputFolder,
-                FilenameTemplate = settings.FilenameTemplate,
-                EmbedMetadata = true,
-                EmbedThumbnail = true,
-                CookiesFile = settings.CookiesFile,
-                Proxy = settings.Proxy,
-                SpeedLimitKbps = settings.DownloadSpeedLimitKbps,
-                KnownTitle = upload.Title
-            };
-        }
-        else
-        {
-            container = string.IsNullOrWhiteSpace(options?.Container) ? settings.PreferredVideoContainer : options!.Container;
-            var embedSubtitles = !string.IsNullOrWhiteSpace(options?.SubtitleLanguage) && options.SubtitleLanguage != "None";
-            request = new DownloadRequest
-            {
-                Url = upload.Url,
-                Kind = DownloadKind.Video,
-                MaxHeight = ParseHeight(options?.Quality),
-                VideoContainer = container.ToLowerInvariant(),
-                AudioContainer = settings.PreferredAudioContainer,
-                OutputFolder = outputFolder,
-                FilenameTemplate = settings.FilenameTemplate,
-                EmbedMetadata = true,
-                EmbedSubtitles = embedSubtitles,
-                SubtitleLanguages = MapSubtitleLang(options?.SubtitleLanguage),
-                CookiesFile = settings.CookiesFile,
-                Proxy = settings.Proxy,
-                SpeedLimitKbps = settings.DownloadSpeedLimitKbps,
-                KnownTitle = upload.Title
-            };
-        }
-
-        var qualityLabel = string.IsNullOrWhiteSpace(options?.Quality) ? "Best" : options.Quality;
-        _coordinator.Enqueue(request, new EnqueueInfo(upload.Title, SelectedChannel?.Name ?? string.Empty, qualityLabel, container.ToUpperInvariant(), upload.ThumbnailUrl), start);
+        choice ??= Preferences.VideoChoice;
+        _coordinator.Enqueue(DownloadOptions.CreateRequest(_settings.Current, upload.Url, upload.Title, choice),
+            new EnqueueInfo(upload.Title, SelectedChannel?.Name ?? string.Empty, choice.Quality, choice.Container, upload.ThumbnailUrl), start);
         upload.Downloaded = true;
         upload.IsSeen = true;
     }
-
-    private static string MapAudioQuality(string? label) => label switch
-    {
-        null or "Best" => "0",
-        _ => new string(label.TakeWhile(char.IsDigit).ToArray()) is { Length: > 0 } k ? $"{k}K" : "0"
-    };
-
-    private static int ParseHeight(string? quality)
-    {
-        if (string.IsNullOrWhiteSpace(quality))
-        {
-            return 0;
-        }
-
-        var digits = new string(quality.TakeWhile(char.IsDigit).ToArray());
-        return int.TryParse(digits, out var h) ? h : 0;
-    }
-
-    private static string MapSubtitleLang(string? label) => label switch
-    {
-        null or "None" or "English" => "en.*",
-        "All" => ".*",
-        "Spanish" => "es.*",
-        "French" => "fr.*",
-        "German" => "de.*",
-        "Japanese" => "ja.*",
-        _ => $"{label}.*"
-    };
 
     [RelayCommand]
     private void SelectUnseen()

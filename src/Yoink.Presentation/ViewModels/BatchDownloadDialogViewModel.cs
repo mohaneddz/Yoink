@@ -1,38 +1,35 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Yoink.Presentation.ViewModels.Models;
+using Yoink.Presentation.Services;
 
 namespace Yoink.Presentation.ViewModels;
 
-/// <summary>Backs the editable "Download selected" dialog: video/audio mode, format, quality, subtitles, and save folder.</summary>
+/// <summary>Backs the "Download selected" dialog: video/audio mode, format, quality, subtitles, and save folder.</summary>
 public partial class BatchDownloadDialogViewModel : ObservableObject
 {
-    private static readonly string[] VideoContainers = { "MP4", "MKV", "WEBM" };
-    private static readonly string[] AudioContainers = { "MP3", "M4A", "OPUS", "FLAC", "WAV", "AAC" };
-    private static readonly string[] VideoQualities = { "Best available", "2160p", "1440p", "1080p", "720p", "480p", "360p" };
-    private static readonly string[] AudioQualities = { "Best", "320 kbps", "256 kbps", "192 kbps", "128 kbps", "96 kbps" };
+    private readonly DownloadPreferences _preferences;
 
-    public BatchDownloadDialogViewModel(int count, string container, string outputFolder)
+    public BatchDownloadDialogViewModel(int count, DownloadPreferences preferences)
     {
+        _preferences = preferences;
         HeadlineText = count == 1 ? "DOWNLOAD 1 VIDEO" : $"DOWNLOAD {count} VIDEOS";
-        _container = VideoContainers.FirstOrDefault(c => string.Equals(c, container, StringComparison.OrdinalIgnoreCase)) ?? "MP4";
-        _outputFolder = outputFolder;
+        _container = preferences.VideoContainer;
+        _quality = preferences.VideoQuality;
+        _subtitleLanguage = preferences.Subtitles;
+        _outputFolder = preferences.OutputFolder;
     }
 
     public string HeadlineText { get; }
 
-    public string[] FormatOptions => IsAudio ? AudioContainers : VideoContainers;
-    public string[] QualityOptions => IsAudio ? AudioQualities : VideoQualities;
-    public string QualityLabel => IsAudio ? "AUDIO QUALITY" : "QUALITY";
+    public IReadOnlyList<string> FormatOptions => IsAudio ? DownloadOptions.AudioContainers : DownloadOptions.VideoContainers;
+    public IReadOnlyList<string> QualityOptions => IsAudio ? DownloadOptions.AudioQualities : DownloadOptions.VideoQualities;
+    public IReadOnlyList<string> SubtitleOptions => DownloadOptions.SubtitleLanguages;
     public bool ShowSubtitles => !IsAudio;
 
-    public string[] SubtitleOptions { get; } =
-        { "None", "English", "Spanish", "French", "German", "Japanese", "All" };
-
     [ObservableProperty] private bool _isAudio;
-    [ObservableProperty] private string _container = "MP4";
-    [ObservableProperty] private string _quality = "Best available";
-    [ObservableProperty] private string _subtitleLanguage = "None";
-    [ObservableProperty] private string _outputFolder = string.Empty;
+    [ObservableProperty] private string _container;
+    [ObservableProperty] private string _quality;
+    [ObservableProperty] private string _subtitleLanguage;
+    [ObservableProperty] private string _outputFolder;
 
     /// <summary>Mirror of <see cref="IsAudio"/> for the "Video" radio button.</summary>
     public bool IsVideo
@@ -46,11 +43,10 @@ public partial class BatchDownloadDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsVideo));
         OnPropertyChanged(nameof(FormatOptions));
         OnPropertyChanged(nameof(QualityOptions));
-        OnPropertyChanged(nameof(QualityLabel));
         OnPropertyChanged(nameof(ShowSubtitles));
-        Container = FormatOptions.First();
-        Quality = QualityOptions.First();
+        Container = value ? _preferences.AudioContainer : _preferences.VideoContainer;
+        Quality = value ? _preferences.AudioQuality : _preferences.VideoQuality;
     }
 
-    public BatchDownloadOptions ToOptions() => new(IsAudio, Container, Quality, SubtitleLanguage, OutputFolder);
+    public BatchChoice ToChoice() => new(Container, Quality, SubtitleLanguage, OutputFolder);
 }

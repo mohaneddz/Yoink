@@ -27,13 +27,13 @@ public partial class ChannelsView : UserControl
             return;
         }
 
-        var dialogViewModel = new BatchDownloadDialogViewModel(vm.SelectedUploadCount, vm.PresetFormatText, vm.PresetFolderText);
+        var dialogViewModel = new BatchDownloadDialogViewModel(vm.SelectedUploadCount, vm.Preferences);
         var dialog = new DownloadSelectedDialog(dialogViewModel) { Owner = Window.GetWindow(this) };
         dialog.ShowDialog();
 
         if (dialog.Confirmed)
         {
-            vm.DownloadSelected(dialog.Options);
+            vm.DownloadSelected(dialog.Choice);
         }
     }
 }

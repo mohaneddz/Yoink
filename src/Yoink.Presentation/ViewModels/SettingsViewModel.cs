@@ -54,12 +54,12 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _reuseRecentInspection;
     [ObservableProperty] private int _concurrentFragments = 8;
     public ObservableCollection<int> FragmentOptions { get; } = new() { 1, 2, 4, 8, 16 };
-    [ObservableProperty] private int _inspectionCacheMinutes = 2;
-    public ObservableCollection<int> InspectionCacheOptions { get; } = new() { 0, 1, 2, 5, 10 };
+    [ObservableProperty] private int _inspectionCacheMinutes = 30;
+    public ObservableCollection<int> InspectionCacheOptions { get; } = new() { 0, 5, 15, 30, 60 };
     [ObservableProperty] private string _preferredVideoContainer = "MP4";
     [ObservableProperty] private string _preferredAudioContainer = "M4A";
-    [ObservableProperty] private string _preferredVideoQuality = "Best Quality";
-    [ObservableProperty] private string _preferredAudioQuality = "Best";
+    [ObservableProperty] private string _preferredVideoQuality = DownloadOptions.Best;
+    [ObservableProperty] private string _preferredAudioQuality = DownloadOptions.Best;
     [ObservableProperty] private string _defaultSubtitles = "English";
     [ObservableProperty] private string _filenameTemplate = "%(title)s [%(id)s].%(ext)s";
     [ObservableProperty] private string _proxy = string.Empty;
@@ -72,13 +72,11 @@ public partial class SettingsViewModel : ObservableObject
     public ObservableCollection<string> SimultaneousOptions { get; } = new() { "1", "2", "3", "4", "5", "6", "8" };
     public ObservableCollection<string> SpeedLimitOptions { get; } =
         new() { "0 (Unlimited)", "512 KB/s", "1 MB/s", "2 MB/s", "5 MB/s", "10 MB/s", "20 MB/s", "50 MB/s" };
-    public ObservableCollection<string> VideoContainerOptions { get; } = new() { "MP4", "MKV", "WEBM" };
-    public ObservableCollection<string> AudioContainerOptions { get; } = new() { "M4A", "MP3", "OPUS", "FLAC", "WAV" };
-    public ObservableCollection<string> VideoQualityOptions { get; } =
-        new() { "Best Quality", "2160p", "1440p", "1080p", "720p", "480p" };
-    public ObservableCollection<string> AudioQualityOptions { get; } =
-        new() { "Best", "320 kbps", "256 kbps", "192 kbps", "128 kbps" };
-    public ObservableCollection<string> SubtitleOptions { get; } = new() { "None", "English", "Spanish", "French", "German", "Japanese" };
+    public IReadOnlyList<string> VideoContainerOptions => DownloadOptions.VideoContainers;
+    public IReadOnlyList<string> AudioContainerOptions => DownloadOptions.AudioContainers;
+    public IReadOnlyList<string> VideoQualityOptions => DownloadOptions.VideoQualities;
+    public IReadOnlyList<string> AudioQualityOptions => DownloadOptions.AudioQualities;
+    public IReadOnlyList<string> SubtitleOptions => DownloadOptions.SubtitleLanguages;
 
     // System info
     [ObservableProperty] private string _appVersion = "1.0.0";
@@ -140,12 +138,15 @@ public partial class SettingsViewModel : ObservableObject
         ReuseRecentInspection = s.ReuseRecentInspection;
         HidePrivateVideos = s.HidePrivateVideos;
         ConcurrentFragments = Math.Clamp(s.ConcurrentFragments, 1, 16);
-        InspectionCacheMinutes = Math.Clamp(s.InspectionCacheMinutes, 0, 10);
-        PreferredVideoContainer = s.PreferredVideoContainer.ToUpperInvariant();
-        PreferredAudioContainer = s.PreferredAudioContainer.ToUpperInvariant();
-        PreferredVideoQuality = s.PreferredVideoQuality == "best" ? "Best Quality" : s.PreferredVideoQuality;
-        PreferredAudioQuality = s.PreferredAudioQuality == "best" ? "Best" : s.PreferredAudioQuality;
-        DefaultSubtitles = LangToLabel(s.DefaultSubtitleLanguage);
+        var cacheMinutes = Math.Clamp(s.InspectionCacheMinutes, 0, AppSettings.MaxInspectionCacheMinutes);
+        if (!InspectionCacheOptions.Contains(cacheMinutes)) InspectionCacheOptions.Add(cacheMinutes);
+        InspectionCacheMinutes = cacheMinutes;
+        var preferences = DownloadPreferences.From(s);
+        PreferredVideoContainer = preferences.VideoContainer;
+        PreferredAudioContainer = preferences.AudioContainer;
+        PreferredVideoQuality = preferences.VideoQuality;
+        PreferredAudioQuality = preferences.AudioQuality;
+        DefaultSubtitles = preferences.Subtitles;
         FilenameTemplate = s.FilenameTemplate;
         Proxy = s.Proxy;
         CookiesFile = s.CookiesFile;
@@ -184,12 +185,12 @@ public partial class SettingsViewModel : ObservableObject
         s.ReuseRecentInspection = ReuseRecentInspection;
         s.HidePrivateVideos = HidePrivateVideos;
         s.ConcurrentFragments = Math.Clamp(ConcurrentFragments, 1, 16);
-        s.InspectionCacheMinutes = Math.Clamp(InspectionCacheMinutes, 0, 10);
+        s.InspectionCacheMinutes = InspectionCacheMinutes;
         s.PreferredVideoContainer = PreferredVideoContainer.ToLowerInvariant();
         s.PreferredAudioContainer = PreferredAudioContainer.ToLowerInvariant();
-        s.PreferredVideoQuality = PreferredVideoQuality == "Best Quality" ? "best" : PreferredVideoQuality;
-        s.PreferredAudioQuality = PreferredAudioQuality == "Best" ? "best" : PreferredAudioQuality;
-        s.DefaultSubtitleLanguage = LabelToLang(DefaultSubtitles);
+        s.PreferredVideoQuality = PreferredVideoQuality.ToLowerInvariant();
+        s.PreferredAudioQuality = PreferredAudioQuality.ToLowerInvariant();
+        s.DefaultSubtitleLanguage = DownloadOptions.LanguageCode(DefaultSubtitles);
         s.FilenameTemplate = FilenameTemplate;
         s.Proxy = Proxy;
         s.CookiesFile = CookiesFile;
@@ -462,27 +463,5 @@ public partial class SettingsViewModel : ObservableObject
         "50 MB/s" => 51200,
         _ => label.EndsWith(" KB/s", StringComparison.Ordinal)
             && int.TryParse(label[..^5], out var kbps) && kbps > 0 ? kbps : 0
-    };
-
-    private static string LangToLabel(string lang) => lang switch
-    {
-        "en" => "English",
-        "es" => "Spanish",
-        "fr" => "French",
-        "de" => "German",
-        "ja" => "Japanese",
-        "" => "None",
-        _ => lang
-    };
-
-    private static string LabelToLang(string label) => label switch
-    {
-        "English" => "en",
-        "Spanish" => "es",
-        "French" => "fr",
-        "German" => "de",
-        "Japanese" => "ja",
-        "None" => "",
-        _ => label
     };
 }

@@ -225,21 +225,32 @@ public partial class HistoryViewModel : ObservableObject, IRefreshablePage
     private void Reenqueue(HistoryRecord record, bool start)
     {
         var settings = _settings.Current;
-        var request = new DownloadRequest
+        var preferences = DownloadPreferences.From(settings);
+        var folder = string.IsNullOrWhiteSpace(record.FilePath)
+            ? settings.DefaultDownloadFolder
+            : Path.GetDirectoryName(record.FilePath) ?? settings.DefaultDownloadFolder;
+        var request = record.Kind switch
         {
-            Url = record.SourceUrl,
-            Kind = record.Kind,
-            VideoContainer = settings.PreferredVideoContainer,
-            AudioContainer = settings.PreferredAudioContainer,
-            OutputFolder = string.IsNullOrWhiteSpace(record.FilePath)
-                ? settings.DefaultDownloadFolder
-                : Path.GetDirectoryName(record.FilePath) ?? settings.DefaultDownloadFolder,
-            FilenameTemplate = settings.FilenameTemplate,
-            EmbedMetadata = true,
-            CookiesFile = settings.CookiesFile,
-            Proxy = settings.Proxy,
-            SpeedLimitKbps = settings.DownloadSpeedLimitKbps,
-            KnownTitle = record.Title
+            DownloadKind.Audio => DownloadOptions.CreateRequest(settings, record.SourceUrl, record.Title, new BatchChoice(
+                DownloadOptions.IsAudio(record.Format) ? record.Format : preferences.AudioContainer,
+                record.ResolutionText, DownloadOptions.NoSubtitles, folder)),
+            DownloadKind.Video => DownloadOptions.CreateRequest(settings, record.SourceUrl, record.Title, new BatchChoice(
+                DownloadOptions.VideoContainers.Contains(record.Format, StringComparer.OrdinalIgnoreCase) ? record.Format : preferences.VideoContainer,
+                record.ResolutionText, preferences.Subtitles, folder)),
+            _ => new DownloadRequest
+            {
+                Url = record.SourceUrl,
+                Kind = record.Kind,
+                KnownTitle = record.Title,
+                SubtitleFormat = record.Format,
+                ThumbnailFormat = record.Format,
+                SubtitleLanguages = DownloadOptions.SubtitleSelector(preferences.Subtitles),
+                OutputFolder = folder,
+                FilenameTemplate = settings.FilenameTemplate,
+                CookiesFile = settings.CookiesFile,
+                Proxy = settings.Proxy,
+                SpeedLimitKbps = settings.DownloadSpeedLimitKbps
+            }
         };
 
         _coordinator.Enqueue(request, new EnqueueInfo(record.Title, record.Channel, record.ResolutionText, record.Format), start);

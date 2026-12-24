@@ -61,7 +61,7 @@
                                   ItemsSource="{Binding FormatOptions}" SelectedItem="{Binding Container}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="{Binding QualityLabel}" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="QUALITY" Style="{StaticResource FieldLabel}"/>
                         <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,6,0,0" Padding="12,9"
                                   ItemsSource="{Binding QualityOptions}" SelectedItem="{Binding Quality}"/>
                     </StackPanel>

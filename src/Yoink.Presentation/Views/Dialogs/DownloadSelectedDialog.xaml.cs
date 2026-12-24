@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 using Yoink.Presentation.ViewModels;
-using Yoink.Presentation.ViewModels.Models;
+using Yoink.Presentation.Services;
 
 namespace Yoink.Presentation.Views.Dialogs;
 
@@ -12,7 +12,7 @@ public partial class DownloadSelectedDialog : Window
     private readonly BatchDownloadDialogViewModel _vm;
 
     public bool Confirmed { get; private set; }
-    public BatchDownloadOptions Options => _vm.ToOptions();
+    public BatchChoice Choice => _vm.ToChoice();
 
     public DownloadSelectedDialog(BatchDownloadDialogViewModel viewModel)
     {
