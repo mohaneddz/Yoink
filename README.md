@@ -42,19 +42,23 @@ Keep downloads organized, follow channels for new uploads, review past activity,
 
 - **Universal Download** — paste any media URL, inspect available streams, select quality/format, and download clean video or audio with automatic watermark filtering.
 - **Queue** — manage concurrent downloads with pause/resume/retry and live progress.
-- **Playlists** — expand and selectively download playlist entries.
+- **Playlists** — expand and selectively download playlist entries as video or audio.
 - **Channels** — follow channels and browse/download their uploads.
 - **Library** — browse everything you've downloaded, filtered by media type.
 - **Library organization** — search all saved media, edit tags, remove selected records without deleting files, and reconnect records when files move.
 - **History** — full record of past downloads with re-download and export.
 - **Settings & Network** — configure download folder, concurrency, speed limits, preferred containers/quality,
-  filename templates, proxy, cookies (for age-restricted or private media), tool paths, appearance, and diagnostics.
+  subtitles, filename templates, proxy, cookies (for age-restricted or private media), tool paths, appearance, and diagnostics.
 
 ### Faster starts and transfers
 
-Fresh inspection results are reused when starting video/audio downloads, avoiding a second webpage lookup. If cached links fail, Yoink automatically fetches fresh links and retries. Prepared download links remain in memory for two minutes.
+Fresh inspection results are reused when starting video/audio downloads, avoiding a second webpage lookup. If cached links fail, Yoink automatically fetches fresh links and retries. Prepared download links remain in memory for 30 minutes.
 
-In **Settings > Downloads**, adjust **Parallel fragments per download** (default: 8), **Inspection cache** (default: 2 minutes), or disable **Quick start using recent inspection**. Setting the inspection cache to 0 always fetches media details again. Inspections of different URLs can run concurrently, while duplicate requests for the same URL share one lookup. SOCKS proxy downloads use at most four parallel fragments. These options improve preparation and segmented transfers; actual speed still depends on the source and connection.
+Channel and playlist listings are also saved on disk, so they open immediately, even after a restart, and refresh in the background once they are out of date. Listings from private sources are kept in memory only.
+
+YouTube streams are fetched in parallel segments, using the same fragment setting as HLS and DASH.
+
+In **Settings > Downloads**, adjust **Parallel fragments per download** (default: 8), **Inspection cache** (default: 30 minutes), or disable **Quick start using recent inspection**. Setting the inspection cache to 0 always fetches media details again. Inspections of different URLs can run concurrently, while duplicate requests for the same URL share one lookup. SOCKS proxy downloads use at most four parallel fragments. These options improve preparation and segmented transfers; actual speed still depends on the source and connection.
 
 ### Background operation
 
