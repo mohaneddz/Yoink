@@ -37,6 +37,8 @@ public class ContentVisibilityTests
         var inspector = new InspectorViewModel(settings);
         var library = new LibraryViewModel(store, store, null!, null!, settings);
         var history = new HistoryViewModel(inspector, store, null!, null!, null!, settings);
+        await library.LoadAsync();
+        await history.LoadAsync();
         var coordinator = new DownloadCoordinator(null!, null!, null!, null!, null!, settings, null!);
         coordinator.Jobs.Add(new QueueJob { SourceUrl = store.PrivateUrl, Status = QueueJobStatus.Completed, IsSelected = true });
         coordinator.Jobs.Add(new QueueJob { SourceUrl = "https://example.com/video", Status = QueueJobStatus.Completed });

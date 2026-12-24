@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Yoink.Application.Abstractions;
 using Yoink.Application.Downloads;
 using Yoink.Domain.Entities;
+using Yoink.Presentation.Extensions;
 using Yoink.Presentation.Navigation;
 using Yoink.Presentation.Services;
 using Yoink.Presentation.ViewModels.Models;
@@ -14,7 +15,7 @@ using Yoink.Shared;
 namespace Yoink.Presentation.ViewModels;
 
 /// <summary>Backs the History page: a persisted ledger of download attempts with retry/export.</summary>
-public partial class HistoryViewModel : ObservableObject
+public partial class HistoryViewModel : ObservableObject, IRefreshablePage
 {
     private readonly InspectorViewModel _inspector;
     private readonly IHistoryRepository _repository;
@@ -24,6 +25,7 @@ public partial class HistoryViewModel : ObservableObject
     private readonly ISettingsService _settings;
     private readonly List<HistoryRecord> _all = new();
     private int _loadVersion;
+    private int _loadedData = -1;
     private bool _updatingFormats;
     private bool _updatingSources;
 
@@ -56,7 +58,7 @@ public partial class HistoryViewModel : ObservableObject
     [ObservableProperty] private string _sourceTypeFilter = "All Sources";
     [ObservableProperty] private string _formatFilter = "All Formats";
 
-    public ObservableCollection<HistoryRecord> Records { get; } = new();
+    public BulkObservableCollection<HistoryRecord> Records { get; } = new();
     public ObservableCollection<string> ResultFilterOptions { get; } =
         new() { "All Results", "Success", "Failed", "Cancelled", "Partial" };
     public ObservableCollection<string> SourceTypeOptions { get; } =
@@ -79,29 +81,39 @@ public partial class HistoryViewModel : ObservableObject
         }
     }
 
+    public Task RefreshIfChangedAsync() =>
+        _loadedData == _repository.Version ? Task.CompletedTask : LoadAsync();
+
     public async Task LoadAsync()
     {
         var version = ++_loadVersion;
-        IsLoading = true;
-        StatusMessage = "Loading history…";
+        _loadedData = _repository.Version;
+        IsLoading = _all.Count == 0;
         try
         {
             var entries = await _repository.GetAllAsync();
             if (version != _loadVersion) return;
-            _all.Clear();
-            var i = 1;
-            foreach (var e in entries)
+            var records = await Task.Run(() => entries.Select((entry, index) => Map(entry, index + 1)).ToList());
+            if (version != _loadVersion) return;
+            foreach (var record in records)
             {
-                var record = Map(e, i++);
                 record.RetryAction = () => { SelectedRecord = record; RetrySelected(); };
                 record.CopyUrlAction = () => { SelectedRecord = record; CopySourceUrl(); };
                 record.OpenFolderAction = () => { SelectedRecord = record; OpenFolder(); };
-                _all.Add(record);
             }
+            var selectedId = SelectedRecord?.EntryId;
+            _all.Clear();
+            _all.AddRange(records);
+            if (selectedId is not null) SelectedRecord = _all.FirstOrDefault(record => record.EntryId == selectedId);
             ApplyFilters();
-            StatusMessage = $"History ready · {_all.Count} record{(_all.Count == 1 ? "" : "s")}.";
+            StatusMessage = string.Empty;
         }
-        catch (Exception ex) { if (version == _loadVersion) StatusMessage = $"Could not load history: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            if (version != _loadVersion) return;
+            _loadedData = -1;
+            StatusMessage = $"Could not load history: {ex.Message}";
+        }
         finally { if (version == _loadVersion) IsLoading = false; }
     }
 
@@ -137,7 +149,7 @@ public partial class HistoryViewModel : ObservableObject
             }
             finally { _updatingFormats = false; }
         }
-        if (SelectedRecord is not null && !visible.Contains(SelectedRecord)) SelectedRecord = null;
+        var selected = SelectedRecord;
         IEnumerable<HistoryRecord> query = visible;
         var today = DateTimeOffset.Now.Date;
         query = DateRangeText switch
@@ -173,12 +185,8 @@ public partial class HistoryViewModel : ObservableObject
             query = query.Where(r => r.Format == FormatFilter);
         }
 
-        Records.Clear();
-        foreach (var r in query)
-        {
-            Records.Add(r);
-        }
-        if (SelectedRecord is not null && !Records.Contains(SelectedRecord)) SelectedRecord = null;
+        Records.ReplaceAll(query.ToList());
+        SelectedRecord = selected is not null && Records.Contains(selected) ? selected : null;
         EmptyMessage = _all.Count == 0
             ? "Completed and failed downloads will be recorded here."
             : "No records match these filters. Choose another date or clear the filters.";
