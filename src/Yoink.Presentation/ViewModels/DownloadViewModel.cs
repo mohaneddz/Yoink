@@ -117,9 +117,7 @@ public partial class DownloadViewModel : ObservableObject, IRefreshablePage
     [ObservableProperty] private string _thumbnailUrl = string.Empty;
     [ObservableProperty] private string _channelName = string.Empty;
     [ObservableProperty] private string _durationText = "—";
-    [ObservableProperty] private string _uploadDateText = "—";
-    [ObservableProperty] private string _viewCountFullText = "—";
-    [ObservableProperty] private string _likeCountText = "—";
+    [ObservableProperty] private string _detailsText = string.Empty;
     [ObservableProperty] private string _descriptionPreview = string.Empty;
     [ObservableProperty] private string _subtitleAvailabilityText = "—";
     [ObservableProperty] private string _fetchingDetailsText = "Fetching media information and streams from URL…";
@@ -191,7 +189,7 @@ public partial class DownloadViewModel : ObservableObject, IRefreshablePage
             };
             if (count > 0) return string.Empty;
             if (IsInspecting) return "Loading streams…";
-            if (!HasInspectedMedia) return "Paste a link to see what you can download.";
+            if (!HasInspectedMedia) return string.IsNullOrWhiteSpace(SourceUrl) ? "Paste a link to see what you can download." : "No streams to show for this link.";
             return SelectedMode switch
             {
                 DownloadMode.Audio => "The source did not list a separate audio track. Yoink will take the audio from the video.",
@@ -497,9 +495,12 @@ public partial class DownloadViewModel : ObservableObject, IRefreshablePage
         ThumbnailUrl = m.ThumbnailUrl ?? string.Empty;
         ChannelName = m.Channel ?? m.Uploader ?? string.Empty;
         DurationText = Formatting.Duration(m.DurationSeconds);
-        ViewCountFullText = Formatting.FullCount(m.ViewCount);
-        LikeCountText = Formatting.Count(m.LikeCount);
-        UploadDateText = Formatting.ShortDate(m.UploadDate);
+        DetailsText = string.Join(" • ", new[]
+        {
+            m.ViewCount is { } views ? $"{Formatting.FullCount(views)} views" : null,
+            m.LikeCount is { } likes ? $"{Formatting.Count(likes)} likes" : null,
+            m.UploadDate is { } date ? Formatting.ShortDate(date) : null
+        }.Where(part => part is not null));
         DescriptionPreview = Truncate(m.Description, 220);
         DetectedType = MapKind(m.SourceKind);
 

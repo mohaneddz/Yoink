@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Yoink.Presentation.Services;
 
 namespace Yoink.Presentation.ViewModels;
 
@@ -22,14 +23,14 @@ public partial class StatusStripViewModel : ObservableObject
     private int _filesInQueue;
 
     [ObservableProperty]
-    private double _storageFreeTb;
+    private long _storageFreeBytes;
 
     [ObservableProperty]
     private NetworkState _network = NetworkState.Stable;
 
     public string TotalSpeedText => $"{TotalSpeedMbps:0.0} MB/s";
 
-    public string StorageFreeText => $"{StorageFreeTb:0.00} TB FREE";
+    public string StorageFreeText => $"{Formatting.Bytes(StorageFreeBytes)} FREE";
 
     public string NetworkText => Network switch
     {
@@ -39,6 +40,6 @@ public partial class StatusStripViewModel : ObservableObject
     };
 
     partial void OnTotalSpeedMbpsChanged(double value) => OnPropertyChanged(nameof(TotalSpeedText));
-    partial void OnStorageFreeTbChanged(double value) => OnPropertyChanged(nameof(StorageFreeText));
+    partial void OnStorageFreeBytesChanged(long value) => OnPropertyChanged(nameof(StorageFreeText));
     partial void OnNetworkChanged(NetworkState value) => OnPropertyChanged(nameof(NetworkText));
 }

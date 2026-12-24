@@ -17,36 +17,37 @@
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
     </UserControl.Resources>
 
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="40,0,40,24">
         <StackPanel>
             <shared:PageHeaderView HeaderTitle="PLAYLISTS" HeaderTagline="BATCH. ORGANIZE. DOWNLOAD."/>
-            <TextBlock Style="{StaticResource StatusMessageText}" Text="{Binding StatusMessage}" Margin="0,0,0,14"/>
-            <ProgressBar Style="{StaticResource IndeterminateProgress}" IsIndeterminate="True" Margin="0,0,0,14"
-                         Visibility="{Binding IsInspecting, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-
             <!-- Source bar -->
-            <Grid Margin="0,0,0,20">
+            <Grid Margin="0,0,0,20" Height="54">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="130"/>
                     <ColumnDefinition Width="150"/>
                     <ColumnDefinition Width="230"/>
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0" Height="42">
+                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Path Grid.Column="0" Data="{StaticResource IconLink}" Style="{StaticResource Icon}" Width="19" Height="19" Stroke="{DynamicResource TextMutedBrush}" Margin="12,0,10,0" VerticalAlignment="Center"/>
-                        <TextBox Grid.Column="1" Text="{Binding PlaylistUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" BorderThickness="0" Padding="0,11"
+                        <TextBox Grid.Column="1" Text="{Binding PlaylistUrl, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" BorderThickness="0" Padding="0,11" VerticalAlignment="Center"
                                  Tag="Paste a playlist URL (YouTube, SoundCloud, Bandcamp, etc.)..."/>
                     </Grid>
                 </Border>
-                <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Command="{Binding PasteCommand}">
+                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Command="{Binding PasteCommand}">
                     <StackPanel Orientation="Horizontal">
-                        <Path Data="{StaticResource IconClipboard}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
-                        <TextBlock Text="PASTE" Foreground="White" FontWeight="Bold"/>
+                        <Path Data="{StaticResource IconClipboard}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Text="PASTE" FontWeight="Bold"/>
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Command="{Binding InspectCommand}">
@@ -68,6 +69,10 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <TextBlock Style="{StaticResource StatusMessageText}" Text="{Binding StatusMessage}" Margin="0,0,0,14"/>
+            <ProgressBar Style="{StaticResource IndeterminateProgress}" IsIndeterminate="True" Margin="0,0,0,14"
+                         Visibility="{Binding IsInspecting, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
             <shared:EmptyStateView IconData="{StaticResource IconLayers}" Title="No playlist open" Margin="0,80,0,0"
                                    Subtitle="Paste a playlist link to choose which videos to download."
@@ -99,14 +104,14 @@
                                     <Ellipse Width="18" Height="18" Fill="{StaticResource OrangePrimaryBrush}"/>
                                     <TextBlock Text="{Binding Creator}" Foreground="{StaticResource OrangePrimaryBrush}" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
                                     <Path Data="{StaticResource IconFilm}" Style="{StaticResource Icon}" Width="12" Height="12" Stroke="{DynamicResource TextMutedBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding VideoCountText}" Style="{StaticResource MetaText}" Margin="0,0,14,0"/>
                                     <Path Data="{StaticResource IconClock}" Style="{StaticResource Icon}" Width="12" Height="12" Stroke="{DynamicResource TextMutedBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding TotalDurationText}" Style="{StaticResource MetaText}" Margin="0,0,14,0"/>
                                     <Path Data="{StaticResource IconGlobe}" Style="{StaticResource Icon}" Width="12" Height="12" Stroke="{DynamicResource TextMutedBrush}" Margin="0,0,5,0"/>
                                     <TextBlock Text="{Binding Visibility}" Style="{StaticResource MetaText}"/>
-                                </StackPanel>
+                                </WrapPanel>
                                 <TextBlock Text="{Binding Description}" Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid>
@@ -204,20 +209,6 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
-
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource PrimaryButton}" Padding="20,13" Command="{Binding DownloadSelectedCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,12,0">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconDownload}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
-                                    <TextBlock Foreground="White" FontWeight="Bold"><Run Text="DOWNLOAD SELECTED ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
-                                </StackPanel>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}" IsEnabled="{Binding HasSelection}">
-                            <TextBlock FontWeight="Bold"><Run Text="ADD SELECTED TO QUEUE ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
-                        </Button>
-                    </StackPanel>
                 </StackPanel>
 
                 <!-- Right column -->
@@ -276,4 +267,20 @@
             </Grid>
         </StackPanel>
     </ScrollViewer>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="40,14,40,20"
+                    Visibility="{Binding HasPlaylist, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Button Style="{StaticResource PrimaryButton}" Padding="20,13" Command="{Binding DownloadSelectedCommand}" IsEnabled="{Binding HasSelection}" Margin="0,0,12,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Path Data="{StaticResource IconDownload}" Style="{StaticResource Icon}" Width="14" Height="14" Stroke="White" Margin="0,0,8,0"/>
+                        <TextBlock Foreground="White" FontWeight="Bold"><Run Text="DOWNLOAD SELECTED ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource SecondaryButton}" Padding="20,13" Command="{Binding AddSelectedToQueueCommand}" IsEnabled="{Binding HasSelection}">
+                <TextBlock FontWeight="Bold"><Run Text="ADD SELECTED TO QUEUE ("/><Run Text="{Binding SelectedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+            </Button>
+        </StackPanel>
+    </Grid>
 </UserControl>

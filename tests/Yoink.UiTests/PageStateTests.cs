@@ -1,4 +1,5 @@
 using Yoink.Presentation.Navigation;
+using Yoink.Presentation.Services;
 using Yoink.Presentation.ViewModels;
 
 namespace Yoink.UiTests;
@@ -23,6 +24,9 @@ public class PageStateTests(OffscreenUiThread ui)
             app.Capture($"Download{mode}");
         }
 
+        download.SelectModeCommand.Execute(DownloadMode.Video);
+        app.Capture("DownloadSmall", 1080, 640);
+
         Assert.Equal("en", download.EmbeddedSubtitle);
     });
 
@@ -37,6 +41,7 @@ public class PageStateTests(OffscreenUiThread ui)
         await playlists.InspectCommand.ExecuteAsync(null);
         await app.SettleAsync();
         app.Capture("PlaylistsLoaded");
+        app.Capture("PlaylistsSmall", 1080, 640);
         Assert.Equal((200, true), (playlists.SelectedCount, playlists.HasSelection));
 
         playlists.Entries[3].IsSelected = false;
@@ -78,6 +83,30 @@ public class PageStateTests(OffscreenUiThread ui)
         inspector.Error = null;
         await playlists.InspectCommand.ExecuteAsync(null);
         Assert.True(playlists.HasPlaylist);
+    });
+
+    [Fact]
+    public Task Pages_render_in_the_dark_theme() => ui.RunAsync(async () =>
+    {
+        ThemeManager.ApplyTheme("Dark");
+        try
+        {
+            using var app = new OffscreenApp(SampleStore.WithItems(20), new SampleInspector());
+            foreach (var page in Enum.GetValues<AppPage>())
+            {
+                app.Navigate(page);
+                if (page == AppPage.Download)
+                {
+                    var download = app.Page<DownloadViewModel>(page);
+                    download.SourceUrl = "https://example.com/video";
+                    await download.InspectCommand.ExecuteAsync(null);
+                }
+
+                await app.SettleAsync();
+                app.Capture($"{page}Dark");
+            }
+        }
+        finally { ThemeManager.ApplyTheme("Light"); }
     });
 
     [Fact]

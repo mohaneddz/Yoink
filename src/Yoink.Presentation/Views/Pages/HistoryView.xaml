@@ -213,8 +213,18 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource IconCheckCircle}" Style="{StaticResource Icon}" Width="11" Height="11"
-                                          Stroke="{Binding Result, Converter={StaticResource ResultBrushConverter}}" Margin="0,0,4,0"/>
+                                    <Path Width="11" Height="11" Margin="0,0,4,0" Stroke="{Binding Result, Converter={StaticResource ResultBrushConverter}}">
+                                        <Path.Style>
+                                            <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                                                <Setter Property="Data" Value="{StaticResource IconClose}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Result}" Value="Success">
+                                                        <Setter Property="Data" Value="{StaticResource IconCheckCircle}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
                                     <TextBlock Text="{Binding Result}" FontSize="10.5" FontWeight="Bold" Foreground="{Binding Result, Converter={StaticResource ResultBrushConverter}}"/>
                                 </StackPanel>
                             </DataTemplate>

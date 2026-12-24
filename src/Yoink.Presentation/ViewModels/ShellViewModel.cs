@@ -113,12 +113,12 @@ public partial class ShellViewModel : ObservableObject, INavigationService
         try
         {
             var folder = _settings.Current.DefaultDownloadFolder;
-            StatusStrip.StorageFreeTb = await Task.Run(() => GetFreeSpaceTb(folder));
+            StatusStrip.StorageFreeBytes = await Task.Run(() => GetFreeSpace(folder));
         }
         finally { _storageCheckRunning = false; }
     }
 
-    private static double GetFreeSpaceTb(string folder)
+    private static long GetFreeSpace(string folder)
     {
         try
         {
@@ -129,7 +129,7 @@ public partial class ShellViewModel : ObservableObject, INavigationService
             }
 
             var drive = new DriveInfo(root);
-            return drive.IsReady ? drive.AvailableFreeSpace / 1_099_511_627_776.0 : 0;
+            return drive.IsReady ? drive.AvailableFreeSpace : 0;
         }
         catch
         {
