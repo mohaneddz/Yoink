@@ -53,9 +53,62 @@ public class DownloadPerformanceTests
         Assert.Equal("prepared-json", cache.Get(media.WebpageUrl, "proxy-a", "cookies-a"));
         Assert.Null(cache.Get(media.WebpageUrl, "proxy-b", "cookies-a"));
         Assert.Null(cache.Get(media.WebpageUrl, "proxy-a", "cookies-b"));
-        clock.Now = clock.Now.AddMinutes(3);
+        clock.Now += PreparedDownloadCache.Lifetime + TimeSpan.FromSeconds(1);
         Assert.Null(cache.Get(media.WebpageUrl, "proxy-a", "cookies-a"));
     }
+
+    [Theory]
+    [InlineData(DownloadKind.Video, "webm", "m4a", false)]
+    [InlineData(DownloadKind.Video, "mp4", "m4a", true)]
+    [InlineData(DownloadKind.Audio, "mp4", "mp3", true)]
+    [InlineData(DownloadKind.Audio, "mp4", "wav", false)]
+    public void Thumbnails_are_embedded_only_where_the_container_allows_it(DownloadKind kind, string video, string audio, bool expected) =>
+        Assert.Equal(expected, Arguments(new DownloadRequest
+            { Url = "https://example.com", Kind = kind, VideoContainer = video, AudioContainer = audio, EmbedThumbnail = true }).Contains("--embed-thumbnail"));
+
+    [Fact]
+    public void Chosen_thumbnail_format_chapters_and_segments_reach_the_command_line()
+    {
+        var thumbnail = Arguments(new DownloadRequest { Url = "https://example.com", Kind = DownloadKind.Thumbnail, ThumbnailFormat = "PNG" });
+        Assert.Equal("png", thumbnail[thumbnail.IndexOf("--convert-thumbnails") + 1]);
+        var video = Arguments(new DownloadRequest { Url = "https://example.com", EmbedMetadata = true, EmbedChapters = false, VideoContainer = "webm" });
+        Assert.Contains("--no-embed-chapters", video);
+        Assert.Equal("webm/mkv", video[video.IndexOf("--merge-output-format") + 1]);
+        Assert.Contains(YtDlpDownloadEngine.YouTubeSegments, video);
+    }
+
+    [Fact]
+    public void Converted_files_are_reported_under_their_new_name()
+    {
+        var folder = Directory.CreateTempSubdirectory("yoink-converted-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "clip.en.srt"), "");
+            var request = new DownloadRequest { Url = "https://example.com", Kind = DownloadKind.Subtitles, OutputFolder = folder };
+            var fetched = Path.Combine(folder, "clip.en.vtt");
+            Assert.Equal(Path.Combine(folder, "clip.en.srt"), YtDlpDownloadEngine.ConvertedPath(request, fetched));
+            Assert.Equal("other.vtt", YtDlpDownloadEngine.ConvertedPath(request, "other.vtt"));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
+    public void Old_default_cache_time_is_upgraded_once_and_chosen_values_are_kept()
+    {
+        var old = new AppSettings { InspectionCacheMinutes = 2 };
+        old.Upgrade();
+        Assert.Equal(30, old.InspectionCacheMinutes);
+        old.InspectionCacheMinutes = 2;
+        old.Upgrade();
+        Assert.Equal(2, old.InspectionCacheMinutes);
+        var chosen = new AppSettings { InspectionCacheMinutes = 5 };
+        chosen.Upgrade();
+        Assert.Equal(5, chosen.InspectionCacheMinutes);
+    }
+
+    private static List<string> Arguments(DownloadRequest request) =>
+        new YtDlpDownloadEngine(new ProcessRunner(), new TestTools(), new DirectProxy(), new TestSettings(),
+            new PreparedDownloadCache(), NullLogger<YtDlpDownloadEngine>.Instance).BuildArguments(request, "result.path", null);
 
     private sealed class DirectProxy : IProxyResolver
     {

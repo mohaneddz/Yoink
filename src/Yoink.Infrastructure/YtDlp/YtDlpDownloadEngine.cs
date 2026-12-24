@@ -12,6 +12,12 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
 {
     private const string ProgressPrefix = "SVP|";
 
+    /// <summary>
+    /// Asks for YouTube streams in segments, so the parallel fragment setting applies to them. Without it
+    /// yt-dlp fetches each stream over one connection, one chunk after another.
+    /// </summary>
+    internal const string YouTubeSegments = "youtube:formats=dashy";
+
     private readonly ProcessRunner _runner;
     private readonly IToolProvisioner _tools;
     private readonly IProxyResolver _proxyResolver;
@@ -130,7 +136,7 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
                 exit = await RunFreshAsync().ConfigureAwait(false);
             }
 
-            var finalPath = ResolveFinalPath(pathCaptureFile, lastDestination);
+            var finalPath = ResolveFinalPath(pathCaptureFile, ConvertedPath(request, lastDestination));
             var size = finalPath is not null && File.Exists(finalPath) ? new FileInfo(finalPath).Length : 0;
 
             if (exit == 0)
@@ -189,6 +195,7 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
             "--buffer-size", "64K",
             "--socket-timeout", "30",
             "--extractor-args", "tiktok:app_info=normal",
+            "--extractor-args", YouTubeSegments,
             "--format-sort", "hasvid,ie_pref,res,fps",
             "--retries", preparedInfoFile is null ? "10" : "1",
             "--fragment-retries", preparedInfoFile is null ? "10" : "1",
@@ -210,7 +217,7 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
         {
             case DownloadKind.Audio:
                 args.Add("-f");
-                args.Add(string.IsNullOrWhiteSpace(r.FormatId) ? "ba/b" : r.FormatId);
+                args.Add(BuildAudioSelector(r));
                 args.Add("-x");
                 args.Add("--audio-format");
                 args.Add(NormalizeAudioContainer(r.AudioContainer));
@@ -231,13 +238,16 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
             case DownloadKind.Thumbnail:
                 args.Add("--skip-download");
                 args.Add("--write-thumbnail");
+                args.Add("--convert-thumbnails");
+                args.Add(NormalizeThumbnailFormat(r.ThumbnailFormat));
                 break;
 
             default: // Video
                 args.Add("-f");
                 args.Add(BuildVideoSelector(r));
                 args.Add("--merge-output-format");
-                args.Add(NormalizeVideoContainer(r.VideoContainer));
+                // WEBM only holds VP8, VP9, AV1, Opus and Vorbis; anything else has to go into MKV.
+                args.Add(NormalizeVideoContainer(r.VideoContainer) is "webm" ? "webm/mkv" : NormalizeVideoContainer(r.VideoContainer));
                 break;
         }
 
@@ -248,11 +258,8 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
                 args.Add("--embed-subs");
                 args.Add("--sub-langs");
                 args.Add(string.IsNullOrWhiteSpace(r.SubtitleLanguages) ? "en.*" : r.SubtitleLanguages);
-            }
-
-            if (r.EmbedThumbnail)
-            {
-                args.Add("--embed-thumbnail");
+                // A subtitle track that cannot be fetched must not cost the user the video.
+                args.Add("--ignore-errors");
             }
 
             if (r.WriteThumbnail)
@@ -261,9 +268,15 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
             }
         }
 
+        if (r.EmbedThumbnail && CanEmbedThumbnail(r))
+        {
+            args.Add("--embed-thumbnail");
+        }
+
         if (r.EmbedMetadata && r.Kind is DownloadKind.Video or DownloadKind.Audio)
         {
             args.Add("--embed-metadata");
+            if (!r.EmbedChapters) args.Add("--no-embed-chapters");
         }
 
         if (r.SplitChapters)
@@ -305,6 +318,26 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
     internal static int EffectiveFragmentCount(int requested, string? proxy) =>
         Math.Clamp(requested, 1, proxy?.StartsWith("socks", StringComparison.OrdinalIgnoreCase) == true ? 4 : 16);
 
+    /// <summary>yt-dlp fails the whole download when asked to embed a picture into any other container.</summary>
+    private static bool CanEmbedThumbnail(DownloadRequest r) => r.Kind switch
+    {
+        DownloadKind.Video => NormalizeVideoContainer(r.VideoContainer) is "mp4" or "mkv",
+        DownloadKind.Audio => NormalizeAudioContainer(r.AudioContainer) is "m4a" or "mp3" or "opus" or "flac",
+        _ => false
+    };
+
+    /// <summary>Prefers a source that already has the wanted codec, which avoids a slow and lossy conversion.</summary>
+    private static string BuildAudioSelector(DownloadRequest r)
+    {
+        var automatic = NormalizeAudioContainer(r.AudioContainer) switch
+        {
+            "m4a" or "aac" => "ba[acodec^=mp4a]/ba/b",
+            "opus" => "ba[acodec^=opus]/ba/b",
+            _ => "ba/b"
+        };
+        return string.IsNullOrWhiteSpace(r.FormatId) ? automatic : $"{r.FormatId}/{automatic}";
+    }
+
     private static string BuildVideoSelector(DownloadRequest r)
     {
         var fallback = BuildAutomaticVideoSelector(r);
@@ -328,11 +361,14 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
     {
         var height = r.MaxHeight > 0 ? $"[height<=?{r.MaxHeight}]" : string.Empty;
         var codec = MapVideoCodec(r.VideoCodecPreference);
-        var codecClause = codec is null ? string.Empty : $"[vcodec^={codec}]";
+        var codecClause = codec is null ? string.Empty : $"[vcodec{codec}]";
         const string noWmk = "[format_note!*=?watermark][format_id!*=?download][format_id!*=?wmk]";
 
         // Prefer clean/unwatermarked streams with codec+height, then relax clean streams, then fallback to standard streams
-        return $"bv*{noWmk}{height}{codecClause}+ba/bv*{noWmk}{height}+ba/b{noWmk}{height}/bv*{height}{codecClause}+ba/bv*{height}+ba/b{height}/b";
+        var container = NormalizeVideoContainer(r.VideoContainer);
+        var audio = container == "mp4" ? "(ba[ext=m4a]/ba)" : "ba";
+        var matching = container == "webm" ? $"bv*[ext=webm]{noWmk}{height}{codecClause}+ba[ext=webm]/" : string.Empty;
+        return $"{matching}bv*{noWmk}{height}{codecClause}+{audio}/bv*{noWmk}{height}+{audio}/b{noWmk}{height}/bv*{height}{codecClause}+{audio}/bv*{height}+{audio}/b{height}/b";
     }
 
     private static string? MapVideoCodec(string? pref)
@@ -343,10 +379,10 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
         }
 
         var p = pref.ToLowerInvariant();
-        if (p.Contains("av1")) return "av01";
-        if (p.Contains("vp9")) return "vp09";
-        if (p.Contains("265") || p.Contains("hevc")) return "hev1";
-        if (p.Contains("264") || p.Contains("avc")) return "avc1";
+        if (p.Contains("av1")) return "^=av01";
+        if (p.Contains("vp9")) return "~='^vp0?9'";
+        if (p.Contains("265") || p.Contains("hevc")) return "~='^(hev|hvc)'";
+        if (p.Contains("264") || p.Contains("avc")) return "^=avc1";
         return null;
     }
 
@@ -363,6 +399,26 @@ public sealed class YtDlpDownloadEngine : IDownloadEngine
     {
         var value = string.IsNullOrWhiteSpace(format) ? "srt" : format.Trim().TrimStart('.').ToLowerInvariant();
         return value is "srt" or "vtt" or "ass" ? value : "srt";
+    }
+
+    private static string NormalizeThumbnailFormat(string format)
+    {
+        var value = string.IsNullOrWhiteSpace(format) ? "jpg" : format.Trim().TrimStart('.').ToLowerInvariant();
+        return value is "jpg" or "png" or "webp" ? value : "jpg";
+    }
+
+    /// <summary>yt-dlp only names the file it fetched, not the one left after converting a subtitle or thumbnail.</summary>
+    internal static string? ConvertedPath(DownloadRequest r, string? destination)
+    {
+        var extension = r.Kind switch
+        {
+            DownloadKind.Subtitles => NormalizeSubtitleFormat(r.SubtitleFormat),
+            DownloadKind.Thumbnail => NormalizeThumbnailFormat(r.ThumbnailFormat),
+            _ => null
+        };
+        if (extension is null || string.IsNullOrEmpty(destination)) return destination;
+        var converted = Path.ChangeExtension(destination, extension);
+        return File.Exists(Path.Combine(r.OutputFolder, converted)) ? converted : destination;
     }
 
     private static DownloadProgress? ParseProgress(string line, DownloadStage stage)

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Yoink.Application.Downloads;
 using Yoink.Infrastructure.Ytdlp;
 
@@ -30,4 +30,11 @@ public class VideoFormatSelectionTests
         Assert.Equal(prefix + automatic, explicitStream);
         Assert.Contains("[height<=?480][vcodec^=avc1]", automatic);
     }
+
+    [Theory]
+    [InlineData("VP9", "[vcodec~='^vp0?9']")]
+    [InlineData("H.265 (HEVC)", "[vcodec~='^(hev|hvc)']")]
+    [InlineData("AV1", "[vcodec^=av01]")]
+    public void Codec_preference_matches_every_name_the_codec_goes_by(string codec, string expected) =>
+        Assert.Contains(expected, Selector(new DownloadRequest { Url = "https://example.com/video", VideoCodecPreference = codec }));
 }

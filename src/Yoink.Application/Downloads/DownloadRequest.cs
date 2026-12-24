@@ -26,9 +26,11 @@ public sealed class DownloadRequest
     public bool EmbedMetadata { get; init; }
     public bool EmbedThumbnail { get; init; }
     public bool WriteThumbnail { get; init; }
+    public bool EmbedChapters { get; init; } = true;
     public bool SplitChapters { get; init; }
     public string SubtitleLanguages { get; init; } = "en.*";
     public string SubtitleFormat { get; init; } = "srt";
+    public string ThumbnailFormat { get; init; } = "jpg";
 
     public string? CookiesFile { get; init; }
     public string? Proxy { get; init; }

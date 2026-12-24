@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Yoink.Application.Abstractions;
 using Yoink.Domain.Media;
+using Yoink.Domain.Settings;
 using Yoink.Infrastructure.Processes;
 using Yoink.Shared;
 
@@ -74,7 +75,7 @@ public sealed partial class YtDlpInspector : IMediaInspector
         var settings = _settings.Current;
         var key = (url.Trim(), settings.Proxy, settings.CookiesFile);
         return _cache.GetAsync(key, token => InspectCoreAsync(url, token), forceRefresh, ct,
-            Math.Clamp(settings.InspectionCacheMinutes, 0, 10));
+            Math.Clamp(settings.InspectionCacheMinutes, 0, AppSettings.MaxInspectionCacheMinutes));
     }
 
     private async Task<Result<MediaMetadata>> InspectCoreAsync(string url, CancellationToken ct)
@@ -91,6 +92,7 @@ public sealed partial class YtDlpInspector : IMediaInspector
         var args = new List<string>
         {
             "-J", "--no-warnings", "--no-playlist", "--no-progress",
+            "--extractor-args", YtDlpDownloadEngine.YouTubeSegments,
             "--extractor-args", "tiktok:app_info=normal"
         };
         var proxy = !string.IsNullOrWhiteSpace(_settings.Current.Proxy)
