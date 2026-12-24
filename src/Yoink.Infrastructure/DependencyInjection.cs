@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddDbContextFactory<YoinkDbContext>(options =>
             options.UseSqlite($"Data Source={dbPath}"));
 
+        services.AddSingleton<StoreVersions>();
         services.AddSingleton<IHistoryRepository, HistoryRepository>();
         services.AddSingleton<ILibraryRepository, LibraryRepository>();
         services.AddSingleton<ISavedChannelRepository, SavedChannelRepository>();

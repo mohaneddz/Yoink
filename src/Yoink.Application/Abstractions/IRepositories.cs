@@ -4,6 +4,9 @@ namespace Yoink.Application.Abstractions;
 
 public interface IHistoryRepository
 {
+    /// <summary>Goes up whenever the stored data changes, so callers can skip reloading unchanged data.</summary>
+    int Version => 0;
+
     Task<IReadOnlyList<DownloadHistoryEntry>> GetAllAsync(CancellationToken ct = default);
     Task AddAsync(DownloadHistoryEntry entry, CancellationToken ct = default);
     Task ClearAsync(CancellationToken ct = default);
@@ -12,6 +15,9 @@ public interface IHistoryRepository
 
 public interface ILibraryRepository
 {
+    /// <summary>Goes up whenever the stored data changes, so callers can skip reloading unchanged data.</summary>
+    int Version => 0;
+
     Task<IReadOnlyList<LibraryEntry>> GetAllAsync(CancellationToken ct = default);
     Task<LibraryEntry?> FindByPathAsync(string path, CancellationToken ct = default);
     Task UpsertAsync(LibraryEntry entry, CancellationToken ct = default);
@@ -20,6 +26,9 @@ public interface ILibraryRepository
 
 public interface ISavedChannelRepository
 {
+    /// <summary>Goes up whenever the stored data changes, so callers can skip reloading unchanged data.</summary>
+    int Version => 0;
+
     Task<IReadOnlyList<SavedChannelEntry>> GetAllAsync(CancellationToken ct = default);
     Task AddAsync(SavedChannelEntry entry, CancellationToken ct = default);
     Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct = default);

@@ -33,7 +33,7 @@ public class HistoryLibraryRemovalTests
                 await db.SaveChangesAsync();
                 historyId = history.Id;
             }
-            var repository = new HistoryRepository(factory);
+            var repository = new HistoryRepository(factory, new StoreVersions());
             if (clearAll) await repository.ClearAsync();
             else await repository.DeleteAsync(historyId);
             await using var result = new YoinkDbContext(options);

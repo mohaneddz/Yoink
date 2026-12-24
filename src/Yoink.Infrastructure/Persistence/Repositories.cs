@@ -9,7 +9,15 @@ public sealed class HistoryRepository : IHistoryRepository
 {
     private readonly IDbContextFactory<YoinkDbContext> _factory;
 
-    public HistoryRepository(IDbContextFactory<YoinkDbContext> factory) => _factory = factory;
+    private readonly StoreVersions _versions;
+
+    public HistoryRepository(IDbContextFactory<YoinkDbContext> factory, StoreVersions versions)
+    {
+        _factory = factory;
+        _versions = versions;
+    }
+
+    public int Version => _versions.History;
 
     public async Task<IReadOnlyList<DownloadHistoryEntry>> GetAllAsync(CancellationToken ct = default)
     {
@@ -22,6 +30,7 @@ public sealed class HistoryRepository : IHistoryRepository
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.History.Add(entry);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        _versions.HistoryChanged();
     }
 
     public async Task ClearAsync(CancellationToken ct = default)
@@ -34,6 +43,8 @@ public sealed class HistoryRepository : IHistoryRepository
             .ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.History.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
+        _versions.HistoryChanged();
+        _versions.LibraryChanged();
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
@@ -46,6 +57,8 @@ public sealed class HistoryRepository : IHistoryRepository
             .ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.History.Where(x => x.Id == id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
+        _versions.HistoryChanged();
+        _versions.LibraryChanged();
     }
 }
 
@@ -54,7 +67,15 @@ public sealed class LibraryRepository : ILibraryRepository
 {
     private readonly IDbContextFactory<YoinkDbContext> _factory;
 
-    public LibraryRepository(IDbContextFactory<YoinkDbContext> factory) => _factory = factory;
+    private readonly StoreVersions _versions;
+
+    public LibraryRepository(IDbContextFactory<YoinkDbContext> factory, StoreVersions versions)
+    {
+        _factory = factory;
+        _versions = versions;
+    }
+
+    public int Version => _versions.Library;
 
     public async Task<IReadOnlyList<LibraryEntry>> GetAllAsync(CancellationToken ct = default)
     {
@@ -83,12 +104,14 @@ public sealed class LibraryRepository : ILibraryRepository
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        _versions.LibraryChanged();
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         await db.Library.Where(x => x.Id == id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        _versions.LibraryChanged();
     }
 }
 
@@ -97,7 +120,15 @@ public sealed class SavedChannelRepository : ISavedChannelRepository
 {
     private readonly IDbContextFactory<YoinkDbContext> _factory;
 
-    public SavedChannelRepository(IDbContextFactory<YoinkDbContext> factory) => _factory = factory;
+    private readonly StoreVersions _versions;
+
+    public SavedChannelRepository(IDbContextFactory<YoinkDbContext> factory, StoreVersions versions)
+    {
+        _factory = factory;
+        _versions = versions;
+    }
+
+    public int Version => _versions.Channels;
 
     public async Task<IReadOnlyList<SavedChannelEntry>> GetAllAsync(CancellationToken ct = default)
     {
@@ -110,6 +141,7 @@ public sealed class SavedChannelRepository : ISavedChannelRepository
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.Channels.Add(entry);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        _versions.ChannelsChanged();
     }
 
     public async Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct = default)
@@ -117,12 +149,14 @@ public sealed class SavedChannelRepository : ISavedChannelRepository
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.Channels.Update(entry);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        _versions.ChannelsChanged();
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         await db.Channels.Where(x => x.Id == id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        _versions.ChannelsChanged();
     }
 }
 
