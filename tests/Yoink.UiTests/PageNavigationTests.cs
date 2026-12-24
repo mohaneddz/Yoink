@@ -3,7 +3,8 @@ using Yoink.Presentation.ViewModels;
 
 namespace Yoink.UiTests;
 
-public class PageNavigationTests(OffscreenUiThread ui, ITestOutputHelper output) : IClassFixture<OffscreenUiThread>
+[Collection(OffscreenUiCollection.Name)]
+public class PageNavigationTests(OffscreenUiThread ui, ITestOutputHelper output)
 {
     [Fact]
     public Task Every_page_renders_and_returning_to_it_reuses_its_controls() => ui.RunAsync(async () =>

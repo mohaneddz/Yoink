@@ -231,7 +231,7 @@ internal sealed class SampleInspector : IMediaInspector
         Task.FromResult(Error is not null ? Result<MediaMetadata>.Failure(Error) : Result<MediaMetadata>.Success(new MediaMetadata
         {
             Id = "sample", WebpageUrl = url, Title = "Sample video with a fairly long title to check wrapping", Channel = "Sample channel",
-            DurationSeconds = 754, ViewCount = 1_234_567, UploadDate = new DateOnly(2026, 3, 4), SubtitleLanguages = new[] { "en", "fr" },
+            DurationSeconds = 754, ViewCount = 1_234_567, UploadDate = new DateOnly(2026, 3, 4), SubtitleLanguages = new[] { "en", "fr" }, AutomaticCaptionLanguages = new[] { "en", "ar-orig", "de", "es", "it", "ja", "ko" },
             Formats = new[]
             {
                 Video("401", 2160, "av01.0.12M.08", "mp4", 18_000), Video("313", 2160, "vp9", "webm", 17_000),
