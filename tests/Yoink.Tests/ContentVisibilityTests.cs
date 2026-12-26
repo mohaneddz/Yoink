@@ -90,6 +90,7 @@ public class ContentVisibilityTests
         public Task AddAsync(DownloadHistoryEntry entry, CancellationToken ct) => Task.CompletedTask;
         public Task AddAsync(SavedChannelEntry entry, CancellationToken ct) => Task.CompletedTask;
         public Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct) => Task.CompletedTask;
+        public Task SaveSeenUploadsAsync(int id, string seenUploadUrlsJson, CancellationToken ct) => Task.CompletedTask;
         public Task ClearAsync(CancellationToken ct) => Task.CompletedTask;
         public Task DeleteAsync(int id, CancellationToken ct) => Task.CompletedTask;
         public Task<LibraryEntry?> FindByPathAsync(string path, CancellationToken ct) => Task.FromResult<LibraryEntry?>(null);

@@ -212,6 +212,7 @@ internal sealed class SampleStore : ILibraryRepository, IHistoryRepository, ISav
     public Task AddAsync(DownloadHistoryEntry entry, CancellationToken ct = default) => Task.CompletedTask;
     public Task AddAsync(SavedChannelEntry entry, CancellationToken ct = default) { Channels.Add(entry); return Task.CompletedTask; }
     public Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct = default) => Task.CompletedTask;
+    public Task SaveSeenUploadsAsync(int id, string seenUploadUrlsJson, CancellationToken ct = default) => Task.CompletedTask;
     public Task<int> UpsertAsync(QueueJobEntity entry, CancellationToken ct = default) => Task.FromResult(1);
     public Task ClearAsync(CancellationToken ct = default) { History.Clear(); return Task.CompletedTask; }
     Task ILibraryRepository.DeleteAsync(int id, CancellationToken ct) { Library.RemoveAll(e => e.Id == id); return Task.CompletedTask; }

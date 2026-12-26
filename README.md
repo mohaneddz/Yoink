@@ -43,7 +43,7 @@ Keep downloads organized, follow channels for new uploads, review past activity,
 - **Universal Download** — paste any media URL, inspect available streams, select quality/format, and download clean video or audio with automatic watermark filtering.
 - **Queue** — manage concurrent downloads with pause/resume/retry and live progress.
 - **Playlists** — expand and selectively download playlist entries as video or audio.
-- **Channels** — follow channels and browse/download their uploads.
+- **Channels** — follow channels and browse/download their uploads. Uploads you have seen or queued stay marked after a restart.
 - **Library** — browse everything you've downloaded, filtered by media type.
 - **Library organization** — search all saved media, edit tags, remove selected records without deleting files, and reconnect records when files move.
 - **History** — full record of past downloads with re-download and export.
@@ -121,6 +121,12 @@ dotnet run --project tests/Yoink.UiTests/Yoink.UiTests.csproj
 ```
 
 The test project uses the xUnit v3 in-process runner; run its executable directly as above.
+
+Two tests download the real yt-dlp release into a temporary folder. A normal run skips them; to run them:
+
+```bat
+dotnet test --project tests/Yoink.Tests -- --explicit only
+```
 
 ## Publishing a release build
 
