@@ -122,6 +122,7 @@ public class ChannelListingCacheTests
         public Task UpsertAsync(LibraryEntry entry, CancellationToken ct) => Task.CompletedTask;
         public Task AddAsync(SavedChannelEntry entry, CancellationToken ct) => Task.CompletedTask;
         public Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct) => Task.CompletedTask;
+        public Task SaveSeenUploadsAsync(int id, string seenUploadUrlsJson, CancellationToken ct) => Task.CompletedTask;
         public Task DeleteAsync(int id, CancellationToken ct) => Task.CompletedTask;
     }
 }

@@ -148,8 +148,17 @@ public sealed class SavedChannelRepository : ISavedChannelRepository
     {
         await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.Channels.Update(entry);
+        db.Entry(entry).Property(x => x.SeenUploadUrlsJson).IsModified = false;
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         _versions.ChannelsChanged();
+    }
+
+    // Seen marks only affect the Channels page that set them, so other pages have nothing to reload.
+    public async Task SaveSeenUploadsAsync(int id, string seenUploadUrlsJson, CancellationToken ct = default)
+    {
+        await using var db = await _factory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        await db.Channels.Where(x => x.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.SeenUploadUrlsJson, seenUploadUrlsJson), ct).ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)

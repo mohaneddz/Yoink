@@ -64,6 +64,8 @@ public static class DependencyInjection
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE Queue ADD COLUMN ThumbnailUrl TEXT DEFAULT ''").ConfigureAwait(false);
         if (!await HasColumnAsync(db, "Channels", "RecentUploadIdsJson").ConfigureAwait(false))
             await db.Database.ExecuteSqlRawAsync("ALTER TABLE Channels ADD COLUMN RecentUploadIdsJson TEXT NOT NULL DEFAULT '[]'").ConfigureAwait(false);
+        if (!await HasColumnAsync(db, "Channels", "SeenUploadUrlsJson").ConfigureAwait(false))
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE Channels ADD COLUMN SeenUploadUrlsJson TEXT NOT NULL DEFAULT '[]'").ConfigureAwait(false);
     }
 
     private static async Task<bool> HasColumnAsync(YoinkDbContext db, string table, string column)

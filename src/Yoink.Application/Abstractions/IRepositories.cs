@@ -31,7 +31,9 @@ public interface ISavedChannelRepository
 
     Task<IReadOnlyList<SavedChannelEntry>> GetAllAsync(CancellationToken ct = default);
     Task AddAsync(SavedChannelEntry entry, CancellationToken ct = default);
+    /// <summary>Saves every field except the seen marks, so a background check holding an older row cannot erase them.</summary>
     Task UpdateAsync(SavedChannelEntry entry, CancellationToken ct = default);
+    Task SaveSeenUploadsAsync(int id, string seenUploadUrlsJson, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
