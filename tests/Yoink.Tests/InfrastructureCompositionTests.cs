@@ -1,8 +1,11 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Yoink.Application.Abstractions;
 using Yoink.Infrastructure;
+using Yoink.Infrastructure.Persistence;
 
 namespace Yoink.Tests;
 
@@ -10,13 +13,23 @@ namespace Yoink.Tests;
 /// Verifies the Infrastructure service graph resolves and the database initializes — the
 /// runtime risks that a plain build does not catch.
 /// </summary>
-public class InfrastructureCompositionTests
+public sealed class InfrastructureCompositionTests : IDisposable
 {
-    private static ServiceProvider BuildProvider()
+    private readonly string _database = Path.Combine(Path.GetTempPath(), $"yoinkComposition{Guid.NewGuid():N}.db");
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        File.Delete(_database);
+    }
+
+    private ServiceProvider BuildProvider()
     {
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddYoinkInfrastructure();
+        // The last registration wins, which keeps these tests away from the user's own database.
+        services.AddDbContextFactory<YoinkDbContext>(options => options.UseSqlite($"Data Source={_database}"));
         return services.BuildServiceProvider();
     }
 
@@ -55,10 +68,7 @@ public class InfrastructureCompositionTests
 
         var after = await history.GetAllAsync();
         Assert.Equal(before.Count + 1, after.Count);
-
-        // Clean up so repeated runs stay deterministic.
-        var added = after.First(e => e.Title == "DI smoke test entry");
-        await history.DeleteAsync(added.Id);
+        Assert.True(File.Exists(_database));
     }
 
     [Fact]
