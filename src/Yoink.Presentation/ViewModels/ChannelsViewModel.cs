@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Text.Json;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -388,7 +389,7 @@ public partial class ChannelsViewModel : ObservableObject
                 upload.DurationText = Formatting.Duration(entry.DurationSeconds);
                 upload.ViewsText = entry.ViewCount is { } views ? $"{Formatting.Count(views)} views" : string.Empty;
                 upload.Downloaded |= downloaded.Contains(entry.Url);
-                upload.IsSeen |= upload.Downloaded;
+                upload.IsSeen |= upload.Downloaded || _uploadsChannel?.SeenUploads.Contains(entry.Url) == true;
                 merged.Add(upload);
             }
         }
@@ -438,6 +439,7 @@ public partial class ChannelsViewModel : ObservableObject
             Enqueue(upload, start: false);
         }
 
+        _ = SaveSeenAsync(selected);
         StatusMessage = $"{selected.Count} added to queue.";
         _navigation.Navigate(AppPage.Queue);
     }
@@ -459,6 +461,8 @@ public partial class ChannelsViewModel : ObservableObject
             Enqueue(upload, start: true, choice);
         }
 
+        _ = SaveSeenAsync(selected);
+
         StatusMessage = $"Downloading {selected.Count} {(selected.Count == 1 ? "video" : "videos")}…";
         _navigation.Navigate(AppPage.Queue);
     }
@@ -474,6 +478,7 @@ public partial class ChannelsViewModel : ObservableObject
         }
 
         Enqueue(latest, start: true);
+        _ = SaveSeenAsync(new[] { latest });
         _navigation.Navigate(AppPage.Queue);
     }
 
@@ -483,6 +488,7 @@ public partial class ChannelsViewModel : ObservableObject
         if (upload is null) return;
         if (string.IsNullOrWhiteSpace(upload.Url)) { StatusMessage = "This upload has no downloadable URL."; return; }
         Enqueue(upload, start: true);
+        _ = SaveSeenAsync(new[] { upload });
         StatusMessage = $"Downloading {upload.Title}…";
         _navigation.Navigate(AppPage.Queue);
     }
@@ -493,6 +499,7 @@ public partial class ChannelsViewModel : ObservableObject
         if (upload is null) return;
         if (string.IsNullOrWhiteSpace(upload.Url)) { StatusMessage = "This upload has no downloadable URL."; return; }
         Enqueue(upload, start: false);
+        _ = SaveSeenAsync(new[] { upload });
         StatusMessage = $"Added {upload.Title} to queue.";
         _navigation.Navigate(AppPage.Queue);
     }
@@ -533,21 +540,44 @@ public partial class ChannelsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void MarkAllAsSeen()
+    private async Task MarkAllAsSeen()
     {
         foreach (var upload in Uploads)
         {
             upload.IsSeen = true;
         }
         StatusMessage = "All uploads marked as seen.";
+        await SaveSeenAsync(Uploads.ToList());
     }
 
     [RelayCommand]
-    private void ToggleSeen(ChannelUpload? upload)
+    private async Task ToggleSeen(ChannelUpload? upload)
     {
         if (upload is not null)
         {
             upload.IsSeen = !upload.IsSeen;
+            await SaveSeenAsync(new[] { upload });
+        }
+    }
+
+    private async Task SaveSeenAsync(IReadOnlyList<ChannelUpload> uploads)
+    {
+        if (_uploadsChannel is not { } channel) return;
+        foreach (var upload in uploads)
+        {
+            if (upload.IsSeen) channel.SeenUploads.Add(upload.Url);
+            else channel.SeenUploads.Remove(upload.Url);
+        }
+
+        if (channel.EntryId <= 0) return;
+        try
+        {
+            await _repository.SaveSeenUploadsAsync(channel.EntryId, JsonSerializer.Serialize(channel.SeenUploads));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not save seen uploads.", ex);
+            StatusMessage = $"Could not save which uploads you have seen: {ex.Message}";
         }
     }
 
@@ -650,6 +680,20 @@ public partial class ChannelsViewModel : ObservableObject
             CheckFrequencyHours = e.CheckFrequencyHours <= 0 ? 6 : e.CheckFrequencyHours
         };
         ApplyCheckFrequency(channel);
+        channel.SeenUploads.UnionWith(ReadSeen(e.SeenUploadUrlsJson));
         return channel;
+    }
+
+    private static string[] ReadSeen(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(json) ?? Array.Empty<string>();
+        }
+        catch (JsonException ex)
+        {
+            AppLog.Error("Ignoring unreadable seen uploads.", ex);
+            return Array.Empty<string>();
+        }
     }
 }
