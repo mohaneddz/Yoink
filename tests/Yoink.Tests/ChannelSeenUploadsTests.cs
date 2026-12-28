@@ -43,6 +43,23 @@ public sealed class ChannelSeenUploadsTests : IDisposable
         Assert.All(again.Uploads, upload => Assert.False(upload.IsNew));
     });
 
+    [Theory]
+    [InlineData("UCsynthetic", "Synthetic Studio - Videos", "Synthetic Studio")]
+    [InlineData("PLsynthetic", "Top Songs - Live", "Top Songs - Live")]
+    public Task Followed_channel_is_named_without_the_tab_suffix(string listingId, string title, string expected) => DispatcherThread.RunAsync(async () =>
+    {
+        using var provider = await StartAsync();
+        var channels = provider.GetRequiredService<ISavedChannelRepository>();
+        var page = new ChannelsViewModel(channels, new Listing(listingId, "UCsynthetic", title), null!, new TestSettings(), null!, null!, new EmptyLibrary())
+        {
+            AddChannelUrl = "https://www.youtube.com/@synthetic"
+        };
+
+        await page.AddChannelCommand.ExecuteAsync(null);
+
+        Assert.Equal(expected, Assert.Single(await channels.GetAllAsync()).Name);
+    });
+
     [Fact]
     public async Task A_database_from_an_earlier_version_gains_the_seen_column()
     {
@@ -81,7 +98,7 @@ public sealed class ChannelSeenUploadsTests : IDisposable
         return page;
     }
 
-    private sealed class Listing : IMediaInspector
+    private sealed class Listing(string? id = null, string? channelId = null, string title = "Synthetic channel") : IMediaInspector
     {
         public MediaSourceKind DetectKind(string url) => MediaSourceKind.Channel;
         public Task<Result<MediaMetadata>> InspectAsync(string url, CancellationToken ct = default, bool forceRefresh = false) => throw new NotSupportedException();
@@ -89,7 +106,7 @@ public sealed class ChannelSeenUploadsTests : IDisposable
         public Task<Result<PlaylistMetadata>> InspectPlaylistAsync(string url, int? limit = null, CancellationToken ct = default) =>
             Task.FromResult(Result<PlaylistMetadata>.Success(new PlaylistMetadata
             {
-                Id = url, WebpageUrl = url, Title = "Synthetic channel",
+                Id = id ?? url, ChannelId = channelId, WebpageUrl = url, Title = title,
                 Entries = new[] { new Yoink.Domain.Media.PlaylistEntry { Id = url, Url = url + "/item", Title = "Synthetic upload" } }
             }));
     }

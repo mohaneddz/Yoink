@@ -229,7 +229,7 @@ public partial class ChannelsViewModel : ObservableObject
             {
                 ChannelUrl = resolvedChannelUrl,
                 ChannelId = meta.ChannelId ?? string.Empty,
-                Name = !string.IsNullOrWhiteSpace(meta.Title) ? meta.Title : (meta.Uploader ?? "Channel"),
+                Name = ChannelName(meta),
                 Handle = meta.Uploader ?? string.Empty,
                 Verified = false,
                 VideoCount = meta.Entries.Count,
@@ -260,6 +260,17 @@ public partial class ChannelsViewModel : ObservableObject
 
         await SelectChannel(channel);
     }
+
+    /// <summary>A channel's tab listing is titled "Name - Videos"; only the name belongs in the list.</summary>
+    private static string ChannelName(PlaylistMetadata listing)
+    {
+        if (string.IsNullOrWhiteSpace(listing.Title)) return listing.Uploader ?? "Channel";
+        // A real playlist has its own id, so a title that happens to end like a tab is left alone.
+        return listing.Id == listing.ChannelId ? TabTitleRegex().Replace(listing.Title, string.Empty) : listing.Title;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@" - (Videos|Shorts|Live|Playlists)$")]
+    private static partial System.Text.RegularExpressions.Regex TabTitleRegex();
 
     private static bool HasNoListing(Result<PlaylistMetadata> result) => result.IsFailure || result.Value!.Entries.Count == 0;
 
