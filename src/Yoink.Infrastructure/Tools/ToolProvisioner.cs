@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -41,8 +42,7 @@ public sealed class ToolProvisioner : IToolProvisioner
         IHttpClientFactory httpFactory,
         ProcessRunner runner,
         ILogger<ToolProvisioner> logger)
-        : this(settings, httpFactory, runner, logger, Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink", "tools"))
+        : this(settings, httpFactory, runner, logger, Path.Combine(DataLocation.Root, "tools"))
     {
     }
 

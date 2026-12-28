@@ -11,8 +11,7 @@ public sealed class AppSettings
 
     // General
     public bool HidePrivateVideos { get; set; }
-    public string DefaultDownloadFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos", "Yoink");
+    public string DefaultDownloadFolder { get; set; } = DataLocation.DefaultDownloads;
     public int SimultaneousDownloads { get; set; } = 3;
     public int DownloadSpeedLimitKbps { get; set; }
     public bool DesktopNotifications { get; set; } = true;

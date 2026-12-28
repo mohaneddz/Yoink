@@ -16,8 +16,7 @@ public sealed class SettingsService : ISettingsService
     public SettingsService(ILogger<SettingsService> logger)
     {
         _logger = logger;
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink");
+        var dir = DataLocation.Root;
         Directory.CreateDirectory(dir);
         _path = Path.Combine(dir, "settings.json");
         Current = NewSettings();
