@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
@@ -13,7 +14,7 @@ public static class CachedImage
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly ImageFileCache Files = new(Client,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink", "cache", "images"));
+        Path.Combine(DataLocation.Root, "cache", "images"));
     private static readonly ConcurrentDictionary<string, (Lazy<Task<BitmapSource?>> Image, DateTimeOffset Created)> Memory = new();
 
     public static readonly DependencyProperty SourceProperty = DependencyProperty.RegisterAttached(

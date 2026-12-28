@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.Net.Http.Headers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +18,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddYoinkInfrastructure(this IServiceCollection services)
     {
-        var dataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink");
+        var dataDir = DataLocation.Root;
         Directory.CreateDirectory(dataDir);
         var dbPath = Path.Combine(dataDir, "streamvault.db");
 

@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
@@ -37,9 +38,7 @@ public sealed class TorManager : IDisposable
         _httpFactory = httpFactory;
         _logger = logger;
 
-        _torDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Yoink", "tools", "tor");
+        _torDir = Path.Combine(DataLocation.Root, "tools", "tor");
         _torExePath = Path.Combine(_torDir, "tor", "tor.exe");
         _torrcPath = Path.Combine(_torDir, "torrc");
         _stateDir = Path.Combine(_torDir, "state");

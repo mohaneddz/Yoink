@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.IO;
 using System.Text;
 
@@ -13,8 +14,7 @@ public static class AppLog
     private static readonly object Gate = new();
 
     /// <summary>Root data directory shared with the rest of the app (settings, database, tools).</summary>
-    public static string DataDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink");
+    public static string DataDirectory { get; } = DataLocation.Root;
 
     /// <summary>Directory that the Settings "View Logs" button opens.</summary>
     public static string LogDirectory { get; } = Path.Combine(DataDirectory, "logs");

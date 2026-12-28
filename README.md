@@ -76,6 +76,8 @@ History supports date, result, source, and format filters. Export opens a save d
 Data (settings, the SQLite database, provisioned tools, and logs) is stored under
 `%LocalAppData%\Yoink`.
 
+To run a separate copy that leaves your data alone, set the `YOINK_DATA_DIR` environment variable to another folder before starting Yoink. That copy keeps its settings, database, tools and downloads there, can run beside the installed app, and does not change the Windows startup entry.
+
 ## Requirements
 
 - **Windows 10/11 (x64)**

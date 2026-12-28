@@ -1,3 +1,4 @@
+using Yoink.Domain.Settings;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -20,8 +21,7 @@ public sealed class PlaylistListingCache
     private readonly string _directory;
     private readonly TimeProvider _clock;
 
-    public PlaylistListingCache() : this(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink", "cache", "listings"))
+    public PlaylistListingCache() : this(Path.Combine(DataLocation.Root, "cache", "listings"))
     {
     }
 

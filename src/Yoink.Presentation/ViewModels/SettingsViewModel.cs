@@ -158,7 +158,7 @@ public partial class SettingsViewModel : ObservableObject
         VerboseOutput = s.VerboseOutput;
 
         DownloadsPath = s.DefaultDownloadFolder;
-        var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yoink");
+        var dataDir = DataLocation.Root;
         TempPath = Path.Combine(dataDir, "temp");
         CachePath = Path.Combine(dataDir, "cache");
         AppVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
